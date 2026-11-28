@@ -14,6 +14,14 @@ export function RequireSession({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>('loading');
   const navigate = useNavigate();
 
+  // Read before Supabase handles the redirect: a refused Google signup
+  // comes back with ?error=… (or #error=…) and no session.
+  const [authError] = useState(() => {
+    const q = new URLSearchParams(window.location.search);
+    const h = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    return q.get('error_description') || h.get('error_description') || '';
+  });
+
   useEffect(() => {
     let alive = true;
     let unsub = () => {};
@@ -38,8 +46,8 @@ export function RequireSession({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (status === 'out') navigate('/login', { replace: true });
-  }, [status, navigate]);
+    if (status === 'out') navigate(authError ? '/login?error=' + encodeURIComponent(authError) : '/login', { replace: true });
+  }, [status, navigate, authError]);
 
   if (status !== 'in') return <Loader />;
   return <>{children}</>;

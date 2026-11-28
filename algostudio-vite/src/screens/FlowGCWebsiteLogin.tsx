@@ -45,6 +45,12 @@ class Component extends DCLogic {
   componentDidMount() {
     this._rs = () => this.setState({ wide: window.innerWidth >= 960 });
     this._rs(); window.addEventListener('resize', this._rs);
+    // Sent back from Google with an error. "saving new user" is the signup cap
+    // (migration 13) refusing a new account; existing users never hit it.
+    const authErr = new URLSearchParams(window.location.search).get('error') || '';
+    if (authErr) this.setState({ err: /saving new user/i.test(authErr)
+      ? "FlowGC is full for now. We've opened it to our first 50 creators. Check back soon."
+      : "Google sign-in didn't finish. Please try again." });
     // Already signed in: skip the login card.
     try { supabase().auth.getSession().then(({ data }) => { if (data.session) window.location.replace(appUrl(appHome())); }).catch(e => console.error(e)); }
     catch (e) { console.error(e); }
