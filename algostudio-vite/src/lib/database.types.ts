@@ -274,6 +274,84 @@ export type Database = {
         }
         Relationships: []
       }
+      scheduled_posts: {
+        Row: {
+          approval_due_on: string | null
+          caption: string | null
+          created_at: string
+          deal_id: string | null
+          format: string
+          id: string
+          is_draft: boolean
+          missed_nudge_sent_at: string | null
+          platform: string
+          post_at: string | null
+          post_on: string
+          post_url: string | null
+          posted_at: string | null
+          remind_minutes_before: number | null
+          reminder_sent_at: string | null
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          approval_due_on?: string | null
+          caption?: string | null
+          created_at?: string
+          deal_id?: string | null
+          format?: string
+          id?: string
+          is_draft?: boolean
+          missed_nudge_sent_at?: string | null
+          platform?: string
+          post_at?: string | null
+          post_on: string
+          post_url?: string | null
+          posted_at?: string | null
+          remind_minutes_before?: number | null
+          reminder_sent_at?: string | null
+          title: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          approval_due_on?: string | null
+          caption?: string | null
+          created_at?: string
+          deal_id?: string | null
+          format?: string
+          id?: string
+          is_draft?: boolean
+          missed_nudge_sent_at?: string | null
+          platform?: string
+          post_at?: string | null
+          post_on?: string
+          post_url?: string | null
+          posted_at?: string | null
+          remind_minutes_before?: number | null
+          reminder_sent_at?: string | null
+          title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "scheduled_posts_deal_fkey"
+            columns: ["deal_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "deals"
+            referencedColumns: ["id", "user_id"]
+          },
+          {
+            foreignKeyName: "scheduled_posts_deal_fkey"
+            columns: ["deal_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "deals_with_status"
+            referencedColumns: ["id", "user_id"]
+          },
+        ]
+      }
     }
     Views: {
       deals_with_status: {

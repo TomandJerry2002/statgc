@@ -11,6 +11,7 @@ import { listPayments, createPayment, setDisputed, setWrittenOff } from '@/data/
 import { listReceipts, createReceipt, deleteReceipt, signedUrls, signedUrl, checkScreenshot } from '@/data/receipts';
 import { moneySummary, countOwedPayments } from '@/data/money';
 import { insightsSummary } from '@/data/insights';
+import { listPosts, createPost, updatePost, deletePost, markPosted, type Post, type PostInput } from '@/data/posts';
 
 /** Label of the payment added when a deal's price goes up after payments exist. */
 export const BALANCE_LABEL = 'Balance after price change';
@@ -18,6 +19,25 @@ export const BALANCE_LABEL = 'Balance after price change';
 export type UIDates = { offerSent: string; reminded: string; agreed: string; delivered: string; invoiced: string; declined: string; cancelled: string };
 /** What the price includes and the usage rights, as the deal form edits them. */
 export type UITerms = { usage: string; usageEnd: string; rev: number; hooks: number };
+/** A scheduled post as the calendar edits it. time is 'HH:MM' or ''. */
+export type UIPost = {
+  id: string; dealId: string | null; title: string; platform: string; format: string;
+  date: string; time: string; draft: boolean; remind: 'none' | '1h' | '1d';
+  caption: string; approval: string; postedAt: string; url: string;
+};
+
+const REMIND_MIN = { none: null, '1h': 60, '1d': 1440 } as const;
+const toUIPost = (p: Post): UIPost => ({
+  id: p.id, dealId: p.deal_id, title: p.title, platform: p.platform, format: p.format,
+  date: p.post_on, time: p.post_at ? p.post_at.slice(0, 5) : '', draft: p.is_draft,
+  remind: p.remind_minutes_before === 60 ? '1h' : p.remind_minutes_before === 1440 ? '1d' : 'none',
+  caption: p.caption ?? '', approval: p.approval_due_on ?? '', postedAt: p.posted_at ?? '', url: p.post_url ?? '',
+});
+const postToDb = (x: Omit<UIPost, 'id' | 'postedAt' | 'url'>): PostInput => ({
+  deal_id: x.dealId || null, title: x.title.trim(), platform: x.platform, format: x.format,
+  post_on: x.date, post_at: x.time || null, is_draft: x.draft, remind_minutes_before: REMIND_MIN[x.remind],
+  caption: x.caption.trim() || null, approval_due_on: x.approval || null,
+});
 
 const toDb = (t: UIDates) => ({
   offer_sent_on: t.offerSent || null,
@@ -32,10 +52,13 @@ const toDb = (t: UIDates) => ({
 export async function loadAll() {
   const [profile, session] = await Promise.all([getMyProfile(), supabase().auth.getSession()]);
   const today = todayIn(profile?.timezone);
-  const [brands, deals, waiting, payments, receipts, money, insights] = await Promise.all([
+  const [brands, deals, waiting, payments, receipts, money, insights, posts] = await Promise.all([
     listBrands(), listDeals(), listWaitingDeals(), listPayments(), listReceipts(), moneySummary(today),
     // Insights are optional: if they fail (already logged), hide the box instead of failing the app.
     insightsSummary(today).catch(() => []),
+    // Calendar posts are optional too: until migration 14 is applied the table is missing,
+    // and the calendar says so instead of the whole app failing (null = unavailable).
+    listPosts().catch(() => null),
   ]);
 
   const receiptsBy: Record<string, object[]> = {};
@@ -55,6 +78,7 @@ export async function loadAll() {
 
   return {
     today,
+    timezone: profile?.timezone ?? null,
     profileId: profile?.id ?? null,
     fullName: profile?.full_name ?? '',
     taxPct: profile?.tax_set_aside_pct ?? 20,
@@ -71,6 +95,7 @@ export async function loadAll() {
     money,
     owedCount: countOwedPayments(payments, deals),
     insights,
+    posts: posts ? posts.map(toUIPost) : null,
   };
 }
 
@@ -120,4 +145,15 @@ export const actions = {
     previewStatus(toDb(dates), paymentCount, openPaymentCount, receivedPaymentCount),
   saveName: (profileId: string, name: string) => updateFullName(profileId, name),
   saveTaxPct: (profileId: string, pct: number) => updateTaxPct(profileId, pct),
+  /** Creates the post when id is null. Returns its id. */
+  async savePost(id: string | null, x: Omit<UIPost, 'id' | 'postedAt' | 'url'>) {
+    if (!id) return createPost(postToDb(x));
+    await updatePost(id, postToDb(x));
+    return id;
+  },
+  deletePost,
+  markPosted: (id: string, url: string) => markPosted(id, url.trim() || null),
+  /** Calendar timeline: marking a later step fills an empty earlier one with the same date. */
+  setDealStep: (dealId: string, step: 'delivered' | 'invoiced', date: string, delivered: string) =>
+    updateDeal(dealId, step === 'delivered' ? { delivered_on: date } : { invoiced_on: date, delivered_on: delivered || date }),
 };
