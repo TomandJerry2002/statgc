@@ -4,7 +4,8 @@ FlowGC uses the following third-party assets. All allow commercial use.
 
 ## Fonts
 - **Bricolage Grotesque**, **Jost**, **Oi**: SIL Open Font License 1.1, loaded from Google Fonts. https://openfontlicense.org
-- **Satoshi** (`public/assets/Satoshi-Variable.woff2`): Indian Type Foundry Free Font License (ITF FFL), from Fontshare. Free for personal and commercial use; the font file may not be sold or redistributed on its own. https://www.fontshare.com/licenses/itf-ffl
+- **Satoshi** (`public/assets/Satoshi-Variable.woff2`, and the static `public/assets/pdf/Satoshi-*.ttf` used inside invoice PDFs): Indian Type Foundry Free Font License (ITF FFL), from Fontshare. Free for personal and commercial use; the font file may not be sold or redistributed on its own. https://www.fontshare.com/licenses/itf-ffl
+- **Jost Medium** (`public/assets/pdf/Jost-Medium.woff`, from Fontsource) and **Noto Sans** (`public/assets/pdf/NotoSans-Rupee-*.ttf`, cut down to the ₹ sign, which Satoshi and Jost lack): SIL Open Font License 1.1. https://openfontlicense.org
 
 ## Icons
 - **Lucide** (`public/assets/icons/*.svg` and icons loaded from unpkg.com/lucide-static): ISC License.

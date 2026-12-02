@@ -1,0 +1,61 @@
+import type { PostgrestError } from '@supabase/supabase-js';
+import { supabase } from '@/lib/supabase';
+import type { Tables, TablesUpdate } from '@/lib/database.types';
+import { fail } from './errors';
+
+/**
+ * Invoice details kept on the account (migration 15): the creator's GST, PAN,
+ * address and payout details, each brand's billing details, and invoice numbers.
+ *
+ * Until migration 15 is live these reads return null (the columns or functions
+ * don't exist yet) and the invoice keeps using what's saved in the browser.
+ */
+
+const BILLING = ['pan', 'gstin', 'gst_registered', 'address', 'state', 'invoice_prefix', 'sac_code', 'signature_png',
+  'payout_account_name', 'payout_bank_name', 'payout_account_number', 'payout_ifsc', 'payout_swift', 'payout_upi'] as const;
+export type Billing = Pick<Tables<'profiles'>, typeof BILLING[number]>;
+export type BillingPatch = Partial<Billing>;
+
+const BRAND = ['legal_name', 'gstin', 'billing_address', 'state'] as const;
+export type BrandBilling = Pick<Tables<'brands'>, typeof BRAND[number]>;
+
+// Missing column (42703 / PGRST204) or function (42883 / PGRST202): migration 15 isn't live.
+const notLive = (e: PostgrestError) => ['42703', 'PGRST204', '42883', 'PGRST202'].includes(e.code);
+
+/** The signed-in creator's invoice details, or null before migration 15. */
+export async function getBilling(): Promise<Billing | null> {
+  const { data, error } = await supabase().from('profiles').select(BILLING.join(', ')).maybeSingle();
+  if (error) { if (notLive(error)) return null; fail(error); }
+  return data as unknown as Billing | null;
+}
+
+/** Only the keys present are written. `id` is the profile row; RLS still checks it. */
+export async function saveBilling(id: string, patch: BillingPatch): Promise<void> {
+  const { error } = await supabase().from('profiles').update(patch as TablesUpdate<'profiles'>).eq('id', id);
+  if (error) fail(error);
+}
+
+export async function getBrandBilling(id: string): Promise<BrandBilling | null> {
+  const { data, error } = await supabase().from('brands').select(BRAND.join(', ')).eq('id', id).maybeSingle();
+  if (error) { if (notLive(error)) return null; fail(error); }
+  return data as unknown as BrandBilling | null;
+}
+
+export async function saveBrandBilling(id: string, patch: Partial<BrandBilling>): Promise<void> {
+  const { error } = await supabase().from('brands').update(patch).eq('id', id);
+  if (error) fail(error);
+}
+
+/** The number the next invoice will get, without taking it. Null before migration 15. */
+export async function peekInvoiceNumber(issueOn: string): Promise<string | null> {
+  const { data, error } = await supabase().rpc('peek_invoice_number', { p_issue_on: issueOn });
+  if (error) { if (notLive(error)) return null; fail(error); }
+  return data;
+}
+
+/** Takes the next number for good (never handed out again). Null before migration 15. */
+export async function claimInvoiceNumber(issueOn: string): Promise<string | null> {
+  const { data, error } = await supabase().rpc('claim_invoice_number', { p_issue_on: issueOn });
+  if (error) { if (notLive(error)) return null; fail(error); }
+  return data;
+}

@@ -16,37 +16,50 @@ export type Database = {
     Tables: {
       brands: {
         Row: {
+          billing_address: string | null
           contact_person: string | null
           created_at: string
           email: string | null
+          gstin: string | null
           id: string
           instagram: string | null
+          legal_name: string | null
           name: string
           phone: string | null
+          state: string | null
           updated_at: string
           upi_id: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
+          billing_address?: string | null
           contact_person?: string | null
           created_at?: string
           email?: string | null
+          gstin?: string | null
           id?: string
           instagram?: string | null
+          legal_name?: string | null
           name: string
           phone?: string | null
+          state?: string | null
           updated_at?: string
           upi_id?: string | null
           user_id?: string
         }
         Update: {
+          billing_address?: string | null
           contact_person?: string | null
           created_at?: string
           email?: string | null
+          gstin?: string | null
           id?: string
           instagram?: string | null
+          legal_name?: string | null
           name?: string
           phone?: string | null
+          state?: string | null
           updated_at?: string
           upi_id?: string | null
           user_id?: string
@@ -76,6 +89,7 @@ export type Database = {
           usage_rights: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           brand_id: string
           cancelled_on?: string | null
@@ -130,6 +144,28 @@ export type Database = {
           },
         ]
       }
+      invoice_counters: {
+        Row: {
+          fy_start: number
+          last_no: number
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          fy_start: number
+          last_no: number
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          fy_start?: number
+          last_no?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       payment_receipts: {
         Row: {
           amount_received: number
@@ -143,6 +179,7 @@ export type Database = {
           user_id: string
           utr: string | null
         }
+        ComputedFields: never
         Insert: {
           amount_received: number
           created_at?: string
@@ -200,6 +237,7 @@ export type Database = {
           user_id: string
           written_off_on: string | null
         }
+        ComputedFields: never
         Insert: {
           amount: number
           created_at?: string
@@ -249,25 +287,68 @@ export type Database = {
       }
       profiles: {
         Row: {
+          address: string | null
           created_at: string
           full_name: string | null
+          gst_registered: boolean
+          gstin: string | null
           id: string
+          invoice_prefix: string
+          pan: string | null
+          payout_account_name: string | null
+          payout_account_number: string | null
+          payout_bank_name: string | null
+          payout_ifsc: string | null
+          payout_swift: string | null
+          payout_upi: string | null
+          sac_code: string | null
+          signature_png: string | null
+          state: string | null
           tax_set_aside_pct: number
           timezone: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
+          address?: string | null
           created_at?: string
           full_name?: string | null
+          gst_registered?: boolean
+          gstin?: string | null
           id: string
+          invoice_prefix?: string
+          pan?: string | null
+          payout_account_name?: string | null
+          payout_account_number?: string | null
+          payout_bank_name?: string | null
+          payout_ifsc?: string | null
+          payout_swift?: string | null
+          payout_upi?: string | null
+          sac_code?: string | null
+          signature_png?: string | null
+          state?: string | null
           tax_set_aside_pct?: number
           timezone?: string
           updated_at?: string
         }
         Update: {
+          address?: string | null
           created_at?: string
           full_name?: string | null
+          gst_registered?: boolean
+          gstin?: string | null
           id?: string
+          invoice_prefix?: string
+          pan?: string | null
+          payout_account_name?: string | null
+          payout_account_number?: string | null
+          payout_bank_name?: string | null
+          payout_ifsc?: string | null
+          payout_swift?: string | null
+          payout_upi?: string | null
+          sac_code?: string | null
+          signature_png?: string | null
+          state?: string | null
           tax_set_aside_pct?: number
           timezone?: string
           updated_at?: string
@@ -295,6 +376,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           approval_due_on?: string | null
           caption?: string | null
@@ -352,6 +434,22 @@ export type Database = {
           },
         ]
       }
+      signup_settings: {
+        Row: {
+          id: boolean
+          max_users: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          id?: boolean
+          max_users?: number | null
+        }
+        Update: {
+          id?: boolean
+          max_users?: number | null
+        }
+        Relationships: []
+      }
     }
     Views: {
       deals_with_status: {
@@ -384,6 +482,7 @@ export type Database = {
           user_id: string | null
           waiting_for_reply: boolean | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "deals_brand_fkey"
@@ -414,6 +513,7 @@ export type Database = {
           user_id: string | null
           written_off_on: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "payments_deal_fkey"
@@ -433,6 +533,7 @@ export type Database = {
       }
     }
     Functions: {
+      claim_invoice_number: { Args: { p_issue_on: string }; Returns: string }
       compute_deal_status: {
         Args: {
           p_cancelled_on: string
@@ -459,6 +560,11 @@ export type Database = {
           next_action: string
           status: string
         }[]
+      }
+      financial_year_start: { Args: { p_on: string }; Returns: number }
+      format_invoice_number: {
+        Args: { p_fy_start: number; p_no: number; p_prefix: string }
+        Returns: string
       }
       insights_summary: {
         Args: { p_today?: string }
@@ -489,6 +595,7 @@ export type Database = {
           waiting_to_be_paid: number
         }[]
       }
+      peek_invoice_number: { Args: { p_issue_on: string }; Returns: string }
     }
     Enums: {
       [_ in never]: never
