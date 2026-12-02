@@ -49,3 +49,87 @@ export const VALUE_TIP = "Use the brand's purchase price, or its selling price i
 
 /** An evidence link must be a plain http(s) URL (matches the database check). */
 export const okLink = (s: string) => !s.trim() || (/^https?:\/\/\S+$/i.test(s.trim()) && s.trim().length <= 2000);
+
+// ---------------------------------------------------------------------
+// TDS threshold tracker (section 194R) and advisory warnings.
+// Computed, never stored. Warnings never block saving or editing.
+// ---------------------------------------------------------------------
+
+/** 194R: TDS applies once a brand's benefits to you cross ₹20,000 in a financial year. */
+export const TDS_LIMIT = 20000;
+/** GST code for "Outside India" (src/lib/gst.ts OUTSIDE_INDIA). */
+const OUTSIDE = '96';
+
+/** Year the April–March financial year of a 'YYYY-MM-DD' date starts in. */
+export const fyStart = (iso: string) => { const y = +iso.slice(0, 4), m = +iso.slice(5, 7); return m >= 4 ? y : y - 1; };
+export const fyLabel = (y: number) => `FY ${y}–${String((y + 1) % 100).padStart(2, '0')}`;
+
+/** The minimum a deal needs for the tracker. */
+export type ProductDeal = { brandId: string; barter?: boolean; product?: { value: number | null; kept: boolean } | null; dates?: { received?: string } | null };
+
+/**
+ * Kept products received in one financial year, per brand. Counts only Barter / PR
+ * deals with received_on set and product_kept = true (returned products are ₹0).
+ * Barter and PR gifts share one total: the same ₹20,000 rule covers both.
+ */
+export function productTotal(deals: ProductDeal[], brandId: string, fy: number): number {
+  let t = 0;
+  for (const d of deals) {
+    const r = d.dates?.received, p = d.product;
+    if (d.barter && d.brandId === brandId && r && p && p.kept && p.value != null && fyStart(r) === fy) t += Number(p.value) || 0;
+  }
+  return Math.round(t * 100) / 100;
+}
+
+const inr = (n: number) => '₹' + Math.round(n).toLocaleString('en-IN');
+export const CA = 'Confirm with your CA.';
+
+/** Tracker line and banner for one brand and financial year. No banner for brands outside India. */
+export function tdsView(total: number, brand: string, brandState: string, fy: number, currentFy: number) {
+  const when = fy === currentFy ? 'this financial year' : 'in ' + fyLabel(fy);
+  const crossed = total > TDS_LIMIT;
+  return {
+    line: `${inr(total)} of ${inr(TDS_LIMIT)} in kept products from ${brand} · ${fyLabel(fy)}`,
+    crossed,
+    banner: crossed && brandState !== OUTSIDE
+      ? `You've received ${inr(total)} in products from ${brand} ${when} — the ₹20,000 TDS threshold is crossed. ${brand} may be required to deduct 10% TDS under section 194R. Ask ${brand} to share the TDS certificate.`
+      : '',
+  };
+}
+
+export const TIP_TDS = 'Brands must deduct 10% TDS once their total gifts to you cross ₹20,000 in a financial year. Check Form 26AS that the TDS was deposited against your PAN.';
+export const TIP_KEPT = "Products you keep count as income for tax. Products returned after the shoot don't.";
+export const TIP_MRP = 'Double-check this is the brand’s purchase/selling price, not MRP — overstating value overstates your own taxable income.';
+export const TIP_GST = 'Barter deals may count as taxable supply under GST (Rule 27). This is legally unsettled — confirm with your CA.';
+export const TIP_LUT = 'Zero-rating exports requires a valid LUT filed for this financial year.';
+
+/** Looks like an MRP-style price: above ₹5,000 and ending in 99 (so 999 too), e.g. 5,999 or 12,999. */
+export const looksLikeMrp = (v: number | null) => v != null && v > 5000 && Math.floor(v) % 100 === 99;
+export const isOutsideIndia = (state: string | null | undefined) => state === OUTSIDE;
+
+// Dismissed tips, remembered per user in this browser (localStorage can be unavailable).
+const tipKey = (uid: string | null | undefined) => 'flowgc.tips.' + (uid || 'anon');
+export function tipSeen(uid: string | null | undefined, id: string): boolean {
+  try { return (JSON.parse(localStorage.getItem(tipKey(uid)) || '[]') as string[]).includes(id); } catch { return false; }
+}
+export function dismissTip(uid: string | null | undefined, id: string): void {
+  try { const k = tipKey(uid), l = JSON.parse(localStorage.getItem(k) || '[]') as string[]; if (!l.includes(id)) localStorage.setItem(k, JSON.stringify([...l, id])); } catch { /* not remembered */ }
+}
+
+export type Note = { id: string; tone: 'info' | 'warn'; text: string; dismiss?: () => void };
+
+/**
+ * The warnings for a Barter / PR deal being edited, in display order.
+ * dealKey identifies the deal for the once-per-deal MRP hint ('new' for an unsaved draft).
+ * done(id) records a dismissal and should re-render.
+ */
+export function formNotes(o: { uid: string | null; dealKey: string; value: number | null; kept: boolean; gstReg: boolean; brandState: string; done: (id: string) => void }): Note[] {
+  const out: Note[] = [];
+  const once = (id: string, tone: Note['tone'], text: string) => { if (!tipSeen(o.uid, id)) out.push({ id, tone, text, dismiss: () => o.done(id) }); };
+  if (looksLikeMrp(o.value)) once('mrp.' + o.dealKey, 'warn', TIP_MRP);
+  once('tds', 'info', TIP_TDS);
+  if (o.kept) once('kept', 'info', TIP_KEPT);
+  if (o.gstReg) once('gst', 'info', TIP_GST);
+  if (o.gstReg && isOutsideIndia(o.brandState)) out.push({ id: 'lut', tone: 'warn', text: TIP_LUT });
+  return out;
+}

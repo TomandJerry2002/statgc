@@ -2,11 +2,11 @@ import { supabase } from '@/lib/supabase';
 import type { Tables } from '@/lib/database.types';
 import { fail } from './errors';
 
-export type Profile = Pick<Tables<'profiles'>, 'id' | 'full_name' | 'timezone' | 'tax_set_aside_pct'>;
+export type Profile = Pick<Tables<'profiles'>, 'id' | 'full_name' | 'timezone' | 'tax_set_aside_pct' | 'gst_registered'>;
 
 /** The signed-in user's profile. RLS returns only their own row. */
 export async function getMyProfile(): Promise<Profile | null> {
-  const { data, error } = await supabase().from('profiles').select('id, full_name, timezone, tax_set_aside_pct').maybeSingle();
+  const { data, error } = await supabase().from('profiles').select('id, full_name, timezone, tax_set_aside_pct, gst_registered').maybeSingle();
   if (error) fail(error);
   return data;
 }

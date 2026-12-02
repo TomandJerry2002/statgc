@@ -82,10 +82,11 @@ export async function loadAll() {
     today,
     timezone: profile?.timezone ?? null,
     profileId: profile?.id ?? null,
+    gstReg: !!profile?.gst_registered,
     fullName: profile?.full_name ?? '',
     taxPct: profile?.tax_set_aside_pct ?? 20,
     email: session.data.session?.user.email ?? '',
-    brands: brands.map(b => ({ id: b.id, name: b.name, phone: b.phone ?? '', email: b.email ?? '', instagram: b.instagram ?? '' })),
+    brands: brands.map(b => ({ id: b.id, name: b.name, phone: b.phone ?? '', email: b.email ?? '', instagram: b.instagram ?? '', state: b.state ?? '' })),
     deals: deals.filter(d => d.id).map(d => ({
       id: d.id!, brandId: d.brand_id, project: d.project_name ?? '', currency: d.currency ?? 'INR', amount: d.offer_amount,
       barter: d.deal_type === BARTER_PR,
