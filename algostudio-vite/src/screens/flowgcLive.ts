@@ -16,7 +16,9 @@ import { listPosts, createPost, updatePost, deletePost, markPosted, type Post, t
 /** Label of the payment added when a deal's price goes up after payments exist. */
 export const BALANCE_LABEL = 'Balance after price change';
 
-export type UIDates = { offerSent: string; reminded: string; agreed: string; delivered: string; invoiced: string; declined: string; cancelled: string };
+export type UIDates = { offerSent: string; reminded: string; agreed: string; delivered: string; invoiced: string; declined: string; cancelled: string; shipped?: string; received?: string };
+/** Barter / PR product fields as the deal form edits them (migration 16). value is ₹, GST excluded. */
+export type UIProduct = { content: boolean; desc: string; value: number | null; basis: string; kept: boolean; link: string };
 /** What the price includes and the usage rights, as the deal form edits them. */
 export type UITerms = { usage: string; usageEnd: string; rev: number; hooks: number };
 /** A scheduled post as the calendar edits it. time is 'HH:MM' or ''. */
@@ -87,7 +89,8 @@ export async function loadAll() {
     deals: deals.filter(d => d.id).map(d => ({
       id: d.id!, brandId: d.brand_id, project: d.project_name ?? '', currency: d.currency ?? 'INR', amount: d.offer_amount,
       barter: d.deal_type === BARTER_PR,
-      dates: { offerSent: d.offer_sent_on ?? '', reminded: d.offer_reminded_on ?? '', agreed: d.terms_agreed_on ?? '', delivered: d.delivered_on ?? '', invoiced: d.invoiced_on ?? '', declined: d.declined_on ?? '', cancelled: d.cancelled_on ?? '' },
+      product: { content: d.content_required ?? true, desc: d.product_description ?? '', value: d.product_value, basis: d.value_basis ?? '', kept: d.product_kept ?? true, link: d.evidence_link ?? '' } as UIProduct,
+      dates: { offerSent: d.offer_sent_on ?? '', reminded: d.offer_reminded_on ?? '', agreed: d.terms_agreed_on ?? '', delivered: d.delivered_on ?? '', invoiced: d.invoiced_on ?? '', declined: d.declined_on ?? '', cancelled: d.cancelled_on ?? '', shipped: d.shipped_on ?? '', received: d.received_on ?? '' },
       usage: d.usage_rights ?? '', usageEnd: d.usage_ends_on ?? '', rev: d.revisions ?? 2, hooks: d.hook_variants ?? 1,
       payments: paymentsBy[d.id!] ?? [],
       srv: { status: d.status, nextAction: d.next_action, paymentCount: d.payment_count ?? 0, openPaymentCount: d.open_payment_count ?? 0 },
@@ -106,13 +109,23 @@ export const actions = {
    * balance: when an edit raises the price of a deal that already has payments,
    * the extra amount is added as its own payment so it shows as owed everywhere.
    */
-  async saveDeal(x: { id: string | null; brandId: string | null; brandName: string; project: string; currency: string; amount: number | null; dates: UIDates; terms: UITerms; balance?: number; barter?: boolean; wasBarter?: boolean }) {
+  async saveDeal(x: { id: string | null; brandId: string | null; brandName: string; project: string; currency: string; amount: number | null; dates: UIDates; terms: UITerms; balance?: number; barter?: boolean; wasBarter?: boolean; product?: UIProduct }) {
     const brandId = x.brandId ?? (await createBrand({ name: x.brandName })).id;
     const fields: DealInput = { brand_id: brandId, project_name: x.project, offer_amount: x.barter ? null : x.amount, currency: x.barter ? 'INR' : x.currency, ...toDb(x.dates),
       usage_rights: x.terms.usage.trim() || null, usage_ends_on: x.terms.usageEnd || null, revisions: x.terms.rev, hook_variants: x.terms.hooks };
     // deal_type is only sent when barter is involved, so paid deals save as before.
-    if (x.barter) fields.deal_type = BARTER_PR;
-    else if (x.wasBarter) fields.deal_type = 'paid';
+    if (x.barter) {
+      const p = x.product;
+      Object.assign(fields, {
+        deal_type: BARTER_PR, content_required: p ? p.content : true,
+        product_description: p?.desc.trim() || null, product_value: p?.value ?? null, value_basis: p?.basis || null,
+        product_kept: p ? p.kept : true, evidence_link: p?.link.trim() || null,
+        shipped_on: x.dates.shipped || null, received_on: x.dates.received || null,
+      });
+    } else if (x.wasBarter) {
+      // Back to a paid deal: clear the product fields so no stale value counts anywhere.
+      Object.assign(fields, { deal_type: 'paid', content_required: true, product_description: null, product_value: null, value_basis: null, product_kept: true, evidence_link: null, shipped_on: null, received_on: null });
+    }
     if (!x.id) return createDeal(fields);
     await updateDeal(x.id, fields);
     if (x.balance && x.balance > 0)

@@ -17,6 +17,11 @@ export const STATUS_LABELS: Record<string, string> = {
   paid: 'Paid',
   declined: 'Declined',
   cancelled: 'Cancelled',
+  // Barter / PR stages, worked out in the app (not by compute_deal_status).
+  requested: 'Requested',
+  sent: 'Sent',
+  received: 'Received',
+  posted: 'Posted',
 };
 /** Unknown codes show as the raw code instead of crashing. */
 export const statusLabel = (code: string | null | undefined) => (code ? STATUS_LABELS[code] ?? code : '');
@@ -30,12 +35,17 @@ type TermFields = 'usage_rights' | 'usage_ends_on' | 'revisions' | 'hook_variant
  */
 export type DealType = 'paid' | 'barter_pr';
 export const BARTER_PR: DealType = 'barter_pr';
+export type ValueBasis = 'purchase_price' | 'selling_price' | 'market_value';
+export const VALUE_BASIS: [ValueBasis, string][] = [['purchase_price', "Brand's purchase price"], ['selling_price', "Brand's selling price"], ['market_value', 'Market value']];
+/** Barter / PR product fields (migration 16). Ignored for paid deals. */
+type ProductFields = 'content_required' | 'product_description' | 'product_value' | 'value_basis' | 'product_kept' | 'evidence_link' | 'shipped_on' | 'received_on';
 /** What the app may send. user_id is set by the database (default auth.uid()). */
-export type DealInput = Pick<TablesInsert<'deals'>, 'brand_id' | 'project_name' | 'offer_amount' | 'currency' | 'deal_type' | DateFields | TermFields>;
+export type DealInput = Pick<TablesInsert<'deals'>, 'brand_id' | 'project_name' | 'offer_amount' | 'currency' | 'deal_type' | DateFields | TermFields | ProductFields>;
 export type DealPatch = Partial<DealInput>;
 
 const pickDeal = (x: DealPatch): DealPatch => {
-  const keys = ['brand_id', 'project_name', 'offer_amount', 'currency', 'deal_type', 'offer_sent_on', 'offer_reminded_on', 'terms_agreed_on', 'delivered_on', 'invoiced_on', 'declined_on', 'cancelled_on', 'usage_rights', 'usage_ends_on', 'revisions', 'hook_variants'] as const;
+  const keys = ['brand_id', 'project_name', 'offer_amount', 'currency', 'deal_type', 'offer_sent_on', 'offer_reminded_on', 'terms_agreed_on', 'delivered_on', 'invoiced_on', 'declined_on', 'cancelled_on', 'usage_rights', 'usage_ends_on', 'revisions', 'hook_variants',
+    'content_required', 'product_description', 'product_value', 'value_basis', 'product_kept', 'evidence_link', 'shipped_on', 'received_on'] as const;
   const out: Record<string, unknown> = {};
   for (const k of keys) if (k in x) out[k] = x[k];
   return out as DealPatch;

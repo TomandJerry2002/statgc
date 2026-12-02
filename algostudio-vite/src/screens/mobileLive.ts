@@ -11,7 +11,7 @@
 // Declined and cancelled deals stay on the desktop app only.
 // Barter / PR deals (a product instead of money) are kept apart in `products`,
 // so they never reach the cash totals or the paid / invoiced actions.
-import { loadAll, actions } from './flowgcLive';
+import { loadAll, actions, type UIDates, type UIProduct, type UITerms } from './flowgcLive';
 import { createPayment, updatePayment } from '@/data/payments';
 
 export const INVOICE = 'Invoice';
@@ -19,9 +19,10 @@ const PAYMENT = 'Payment';
 const PREFIX = INVOICE + ' · ';
 
 type Pay = { id: string; label: string; amount: number; dueDate: string; writtenOffAt: string; receipts: { id: string; amount: number; date: string }[]; srv: { outstanding: number; fullyPaid: boolean } };
-type LiveDeal = { id: string; brandId: string; project: string; currency: string; amount: number; barter: boolean; dates: Record<string, string>; payments: Pay[]; srv: { status: string } };
+type LiveDeal = { id: string; brandId: string; project: string; currency: string; amount: number; barter: boolean; product: UIProduct; dates: UIDates; usage: string; usageEnd: string; rev: number; hooks: number; payments: Pay[]; srv: { status: string } };
 
-export type MProduct = { id: string; brandId: string; brand: string; project: string };
+/** A Barter / PR deal on mobile. dates and terms are kept whole so a save never clears what the desktop set. */
+export type MProduct = { id: string; brandId: string; brand: string; project: string; product: UIProduct; dates: UIDates; terms: UITerms };
 
 export type MDeal = {
   id: string; brandId: string; brand: string; project: string; amount: number; cur: string;
@@ -52,7 +53,8 @@ export async function loadMobile() {
   const open = (all.deals as unknown as LiveDeal[])
     .filter(d => !d.dates.cancelled && !d.dates.declined && d.srv.status !== 'cancelled' && d.srv.status !== 'declined');
   const deals = open.filter(d => !d.barter).map(d => toMobile(d, names[d.brandId] ?? 'Brand'));
-  const products: MProduct[] = open.filter(d => d.barter).map(d => ({ id: d.id, brandId: d.brandId, brand: names[d.brandId] ?? 'Brand', project: d.project }));
+  const products: MProduct[] = open.filter(d => d.barter).map(d => ({ id: d.id, brandId: d.brandId, brand: names[d.brandId] ?? 'Brand', project: d.project,
+    product: d.product, dates: d.dates, terms: { usage: d.usage, usageEnd: d.usageEnd, rev: d.rev, hooks: d.hooks } }));
   return { today: all.today, profileId: all.profileId, name: all.fullName || all.email.split('@')[0] || '', email: all.email, deals, products, brands };
 }
 
@@ -67,13 +69,10 @@ export const mobileActions = {
     await createPayment({ deal_id: id, currency: x.cur, label: x.status === 'invoiced' ? INVOICE : PAYMENT, amount: x.amount, due_date: x.due || null });
   },
 
-  /** New Barter / PR deal from the + sheet: no amount, no payment, no dates yet. */
-  async createBarter(x: { brandId: string | null; brand: string; project: string }) {
-    await actions.saveDeal({
-      id: null, brandId: x.brandId, brandName: x.brand, project: x.project, currency: 'INR', amount: null, barter: true,
-      dates: { offerSent: '', reminded: '', agreed: '', delivered: '', invoiced: '', declined: '', cancelled: '' },
-      terms: { usage: '', usageEnd: '', rev: 2, hooks: 1 },
-    });
+  /** New or edited Barter / PR deal from the + sheet: no amount, no payment. */
+  async saveBarter(x: { id: string | null; brandId: string | null; brand: string; project: string; product: UIProduct; dates: UIDates; terms: UITerms }) {
+    await actions.saveDeal({ id: x.id, brandId: x.brandId, brandName: x.brand, project: x.project, currency: 'INR', amount: null, barter: true, wasBarter: true,
+      product: x.product, dates: x.dates, terms: x.terms });
   },
 
   /** Moves the deal to a mobile stage. */
