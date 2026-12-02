@@ -6,7 +6,7 @@ import { supabase } from '@/lib/supabase';
 import { todayIn } from '@/lib/dates';
 import { getMyProfile, updateFullName, updateTaxPct } from '@/data/profile';
 import { listBrands, createBrand, updateBrand, deleteBrand } from '@/data/brands';
-import { listDeals, listWaitingDeals, createDeal, updateDeal, deleteDeal, previewStatus, type DealInput } from '@/data/deals';
+import { listDeals, listWaitingDeals, createDeal, updateDeal, deleteDeal, previewStatus, BARTER_PR, type DealInput } from '@/data/deals';
 import { listPayments, createPayment, setDisputed, setWrittenOff } from '@/data/payments';
 import { listReceipts, createReceipt, deleteReceipt, signedUrls, signedUrl, checkScreenshot } from '@/data/receipts';
 import { moneySummary, countOwedPayments } from '@/data/money';
@@ -86,6 +86,7 @@ export async function loadAll() {
     brands: brands.map(b => ({ id: b.id, name: b.name, phone: b.phone ?? '', email: b.email ?? '', instagram: b.instagram ?? '' })),
     deals: deals.filter(d => d.id).map(d => ({
       id: d.id!, brandId: d.brand_id, project: d.project_name ?? '', currency: d.currency ?? 'INR', amount: d.offer_amount,
+      barter: d.deal_type === BARTER_PR,
       dates: { offerSent: d.offer_sent_on ?? '', reminded: d.offer_reminded_on ?? '', agreed: d.terms_agreed_on ?? '', delivered: d.delivered_on ?? '', invoiced: d.invoiced_on ?? '', declined: d.declined_on ?? '', cancelled: d.cancelled_on ?? '' },
       usage: d.usage_rights ?? '', usageEnd: d.usage_ends_on ?? '', rev: d.revisions ?? 2, hooks: d.hook_variants ?? 1,
       payments: paymentsBy[d.id!] ?? [],
@@ -105,10 +106,13 @@ export const actions = {
    * balance: when an edit raises the price of a deal that already has payments,
    * the extra amount is added as its own payment so it shows as owed everywhere.
    */
-  async saveDeal(x: { id: string | null; brandId: string | null; brandName: string; project: string; currency: string; amount: number; dates: UIDates; terms: UITerms; balance?: number }) {
+  async saveDeal(x: { id: string | null; brandId: string | null; brandName: string; project: string; currency: string; amount: number | null; dates: UIDates; terms: UITerms; balance?: number; barter?: boolean; wasBarter?: boolean }) {
     const brandId = x.brandId ?? (await createBrand({ name: x.brandName })).id;
-    const fields: DealInput = { brand_id: brandId, project_name: x.project, offer_amount: x.amount, currency: x.currency, ...toDb(x.dates),
+    const fields: DealInput = { brand_id: brandId, project_name: x.project, offer_amount: x.barter ? null : x.amount, currency: x.barter ? 'INR' : x.currency, ...toDb(x.dates),
       usage_rights: x.terms.usage.trim() || null, usage_ends_on: x.terms.usageEnd || null, revisions: x.terms.rev, hook_variants: x.terms.hooks };
+    // deal_type is only sent when barter is involved, so paid deals save as before.
+    if (x.barter) fields.deal_type = BARTER_PR;
+    else if (x.wasBarter) fields.deal_type = 'paid';
     if (!x.id) return createDeal(fields);
     await updateDeal(x.id, fields);
     if (x.balance && x.balance > 0)

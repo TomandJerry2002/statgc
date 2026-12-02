@@ -70,10 +70,13 @@ export type Database = {
         Row: {
           brand_id: string
           cancelled_on: string | null
+          content_required: boolean
           created_at: string
           currency: string
+          deal_type: string
           declined_on: string | null
           delivered_on: string | null
+          evidence_link: string | null
           hook_variants: number
           id: string
           invoiced_on: string | null
@@ -81,22 +84,31 @@ export type Database = {
           offer_amount: number | null
           offer_reminded_on: string | null
           offer_sent_on: string | null
+          product_description: string | null
+          product_kept: boolean
+          product_value: number | null
           project_name: string
+          received_on: string | null
           revisions: number
+          shipped_on: string | null
           terms_agreed_on: string | null
           updated_at: string
           usage_ends_on: string | null
           usage_rights: string | null
           user_id: string
+          value_basis: string | null
         }
         ComputedFields: never
         Insert: {
           brand_id: string
           cancelled_on?: string | null
+          content_required?: boolean
           created_at?: string
           currency?: string
+          deal_type?: string
           declined_on?: string | null
           delivered_on?: string | null
+          evidence_link?: string | null
           hook_variants?: number
           id?: string
           invoiced_on?: string | null
@@ -104,21 +116,30 @@ export type Database = {
           offer_amount?: number | null
           offer_reminded_on?: string | null
           offer_sent_on?: string | null
+          product_description?: string | null
+          product_kept?: boolean
+          product_value?: number | null
           project_name: string
+          received_on?: string | null
           revisions?: number
+          shipped_on?: string | null
           terms_agreed_on?: string | null
           updated_at?: string
           usage_ends_on?: string | null
           usage_rights?: string | null
           user_id?: string
+          value_basis?: string | null
         }
         Update: {
           brand_id?: string
           cancelled_on?: string | null
+          content_required?: boolean
           created_at?: string
           currency?: string
+          deal_type?: string
           declined_on?: string | null
           delivered_on?: string | null
+          evidence_link?: string | null
           hook_variants?: number
           id?: string
           invoiced_on?: string | null
@@ -126,13 +147,19 @@ export type Database = {
           offer_amount?: number | null
           offer_reminded_on?: string | null
           offer_sent_on?: string | null
+          product_description?: string | null
+          product_kept?: boolean
+          product_value?: number | null
           project_name?: string
+          received_on?: string | null
           revisions?: number
+          shipped_on?: string | null
           terms_agreed_on?: string | null
           updated_at?: string
           usage_ends_on?: string | null
           usage_rights?: string | null
           user_id?: string
+          value_basis?: string | null
         }
         Relationships: [
           {
@@ -458,10 +485,13 @@ export type Database = {
           brand_id: string | null
           brand_name: string | null
           cancelled_on: string | null
+          content_required: boolean | null
           created_at: string | null
           currency: string | null
+          deal_type: string | null
           declined_on: string | null
           delivered_on: string | null
+          evidence_link: string | null
           hook_variants: number | null
           id: string | null
           invoiced_on: string | null
@@ -472,14 +502,20 @@ export type Database = {
           offer_sent_on: string | null
           open_payment_count: number | null
           payment_count: number | null
+          product_description: string | null
+          product_kept: boolean | null
+          product_value: number | null
           project_name: string | null
+          received_on: string | null
           revisions: number | null
+          shipped_on: string | null
           status: string | null
           terms_agreed_on: string | null
           updated_at: string | null
           usage_ends_on: string | null
           usage_rights: string | null
           user_id: string | null
+          value_basis: string | null
           waiting_for_reply: boolean | null
         }
         ComputedFields: never

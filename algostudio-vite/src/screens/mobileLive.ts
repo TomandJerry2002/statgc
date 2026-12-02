@@ -9,6 +9,8 @@
 // - Not invoiced: anything else. A deal with no payments yet has no due date.
 // - due: the earliest due date among the deal's open payments.
 // Declined and cancelled deals stay on the desktop app only.
+// Barter / PR deals (a product instead of money) are kept apart in `products`,
+// so they never reach the cash totals or the paid / invoiced actions.
 import { loadAll, actions } from './flowgcLive';
 import { createPayment, updatePayment } from '@/data/payments';
 
@@ -17,7 +19,9 @@ const PAYMENT = 'Payment';
 const PREFIX = INVOICE + ' · ';
 
 type Pay = { id: string; label: string; amount: number; dueDate: string; writtenOffAt: string; receipts: { id: string; amount: number; date: string }[]; srv: { outstanding: number; fullyPaid: boolean } };
-type LiveDeal = { id: string; brandId: string; project: string; currency: string; amount: number; dates: Record<string, string>; payments: Pay[]; srv: { status: string } };
+type LiveDeal = { id: string; brandId: string; project: string; currency: string; amount: number; barter: boolean; dates: Record<string, string>; payments: Pay[]; srv: { status: string } };
+
+export type MProduct = { id: string; brandId: string; brand: string; project: string };
 
 export type MDeal = {
   id: string; brandId: string; brand: string; project: string; amount: number; cur: string;
@@ -45,10 +49,11 @@ export async function loadMobile() {
   const names: Record<string, string> = {};
   const brands: Record<string, { id: string; email: string }> = {};
   for (const b of all.brands) { names[b.id] = b.name; brands[b.name] = { id: b.id, email: b.email }; }
-  const deals = (all.deals as unknown as LiveDeal[])
-    .filter(d => !d.dates.cancelled && !d.dates.declined && d.srv.status !== 'cancelled' && d.srv.status !== 'declined')
-    .map(d => toMobile(d, names[d.brandId] ?? 'Brand'));
-  return { today: all.today, profileId: all.profileId, name: all.fullName || all.email.split('@')[0] || '', email: all.email, deals, brands };
+  const open = (all.deals as unknown as LiveDeal[])
+    .filter(d => !d.dates.cancelled && !d.dates.declined && d.srv.status !== 'cancelled' && d.srv.status !== 'declined');
+  const deals = open.filter(d => !d.barter).map(d => toMobile(d, names[d.brandId] ?? 'Brand'));
+  const products: MProduct[] = open.filter(d => d.barter).map(d => ({ id: d.id, brandId: d.brandId, brand: names[d.brandId] ?? 'Brand', project: d.project }));
+  return { today: all.today, profileId: all.profileId, name: all.fullName || all.email.split('@')[0] || '', email: all.email, deals, products, brands };
 }
 
 export const mobileActions = {
@@ -60,6 +65,15 @@ export const mobileActions = {
       terms: { usage: '', usageEnd: '', rev: 2, hooks: 1 },
     });
     await createPayment({ deal_id: id, currency: x.cur, label: x.status === 'invoiced' ? INVOICE : PAYMENT, amount: x.amount, due_date: x.due || null });
+  },
+
+  /** New Barter / PR deal from the + sheet: no amount, no payment, no dates yet. */
+  async createBarter(x: { brandId: string | null; brand: string; project: string }) {
+    await actions.saveDeal({
+      id: null, brandId: x.brandId, brandName: x.brand, project: x.project, currency: 'INR', amount: null, barter: true,
+      dates: { offerSent: '', reminded: '', agreed: '', delivered: '', invoiced: '', declined: '', cancelled: '' },
+      terms: { usage: '', usageEnd: '', rev: 2, hooks: 1 },
+    });
   },
 
   /** Moves the deal to a mobile stage. */

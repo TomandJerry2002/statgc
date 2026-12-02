@@ -24,12 +24,18 @@ export const statusLabel = (code: string | null | undefined) => (code ? STATUS_L
 type DateFields = 'offer_sent_on' | 'offer_reminded_on' | 'terms_agreed_on' | 'delivered_on' | 'invoiced_on' | 'declined_on' | 'cancelled_on';
 /** What the price includes and the brand's usage rights (migration 12). */
 type TermFields = 'usage_rights' | 'usage_ends_on' | 'revisions' | 'hook_variants';
+/**
+ * Deal type (migration 16). 'barter_pr' = a product instead of money: no offer
+ * amount, no payments, no invoice, INR only (the database enforces amount and currency).
+ */
+export type DealType = 'paid' | 'barter_pr';
+export const BARTER_PR: DealType = 'barter_pr';
 /** What the app may send. user_id is set by the database (default auth.uid()). */
-export type DealInput = Pick<TablesInsert<'deals'>, 'brand_id' | 'project_name' | 'offer_amount' | 'currency' | DateFields | TermFields>;
+export type DealInput = Pick<TablesInsert<'deals'>, 'brand_id' | 'project_name' | 'offer_amount' | 'currency' | 'deal_type' | DateFields | TermFields>;
 export type DealPatch = Partial<DealInput>;
 
 const pickDeal = (x: DealPatch): DealPatch => {
-  const keys = ['brand_id', 'project_name', 'offer_amount', 'currency', 'offer_sent_on', 'offer_reminded_on', 'terms_agreed_on', 'delivered_on', 'invoiced_on', 'declined_on', 'cancelled_on', 'usage_rights', 'usage_ends_on', 'revisions', 'hook_variants'] as const;
+  const keys = ['brand_id', 'project_name', 'offer_amount', 'currency', 'deal_type', 'offer_sent_on', 'offer_reminded_on', 'terms_agreed_on', 'delivered_on', 'invoiced_on', 'declined_on', 'cancelled_on', 'usage_rights', 'usage_ends_on', 'revisions', 'hook_variants'] as const;
   const out: Record<string, unknown> = {};
   for (const k of keys) if (k in x) out[k] = x[k];
   return out as DealPatch;
