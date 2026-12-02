@@ -27,5 +27,8 @@
     "tailwindcss": "^4.1.7",
     "typescript": "~5.8.3",
     "vite": "^6.3.5"
+  },
+  "overrides": {
+    "@react-pdf/font": "4.1.2"
   }
 }
