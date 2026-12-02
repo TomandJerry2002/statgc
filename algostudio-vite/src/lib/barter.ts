@@ -133,3 +133,76 @@ export function formNotes(o: { uid: string | null; dealKey: string; value: numbe
   if (o.gstReg && isOutsideIndia(o.brandState)) out.push({ id: 'lut', tone: 'warn', text: TIP_LUT });
   return out;
 }
+
+// ---------------------------------------------------------------------
+// Financial-year product summary (dashboard card + CSV for the CA).
+// Same counting rules as the tracker: kept products with a received date.
+// Brands outside India are included here (they only skip the banner).
+// ---------------------------------------------------------------------
+
+export type SummaryDeal = {
+  brandId: string; barter?: boolean; project: string;
+  product?: { content: boolean; desc: string; value: number | null; basis: string; kept: boolean; link: string } | null;
+  dates?: { received?: string } | null;
+};
+export type SummaryBrand = { id: string; name: string; state?: string };
+
+/** Financial years that have a received Barter / PR product, plus the current one, newest first. */
+export function fyOptions(deals: SummaryDeal[], currentFy: number): number[] {
+  const set = new Set([currentFy]);
+  for (const d of deals) if (d.barter && d.dates?.received) set.add(fyStart(d.dates.received));
+  return [...set].sort((a, b) => b - a);
+}
+
+export function fySummary(deals: SummaryDeal[], brands: SummaryBrand[], fy: number) {
+  const byId = new Map(brands.map(b => [b.id, b]));
+  const rows = deals
+    .filter(d => d.barter && d.dates?.received && fyStart(d.dates.received) === fy)
+    .sort((a, b) => a.dates!.received!.localeCompare(b.dates!.received!))
+    .map(d => {
+      const p = d.product, b = byId.get(d.brandId), counted = p && p.kept && p.value != null ? Number(p.value) || 0 : 0;
+      return { received: d.dates!.received!, brandId: d.brandId, brand: b?.name ?? 'Brand', outside: isOutsideIndia(b?.state), project: d.project,
+        type: p && !p.content ? 'PR gift' : 'Barter', product: p?.desc ?? '', basis: p?.basis ?? '', value: p?.value ?? null, kept: !!p?.kept, counted, link: p?.link ?? '' };
+    });
+  const totals = new Map<string, { brand: string; outside: boolean; total: number }>();
+  for (const r of rows) {
+    const t = totals.get(r.brandId) ?? { brand: r.brand, outside: r.outside, total: 0 };
+    t.total += r.counted; totals.set(r.brandId, t);
+  }
+  const perBrand = [...totals.values()].map(t => ({ ...t, total: Math.round(t.total * 100) / 100, crossed: t.total > TDS_LIMIT }))
+    .sort((a, b) => b.total - a.total || a.brand.localeCompare(b.brand));
+  return {
+    fy, rows, perBrand,
+    total: Math.round(rows.reduce((a, r) => a + r.counted, 0) * 100) / 100,
+    brandCount: perBrand.filter(b => b.total > 0).length,
+    crossed: perBrand.filter(b => b.crossed),
+  };
+}
+
+const BASIS_NAME: Record<string, string> = { purchase_price: "Brand's purchase price", selling_price: "Brand's selling price", market_value: 'Market value' };
+const cell = (v: unknown) => { const t = v == null ? '' : String(v); return /[",\n\r]/.test(t) || /^[=+\-@]/.test(t) ? '"' + (/^[=+\-@]/.test(t) ? "'" : '') + t.replace(/"/g, '""') + '"' : t; };
+const line = (xs: unknown[]) => xs.map(cell).join(',');
+
+/** CSV for the CA: one row per product received in the year, then the per-brand totals. */
+export function summaryCsv(s: ReturnType<typeof fySummary>): string {
+  const out = [
+    line(['FlowGC Barter / PR products', fyLabel(s.fy)]),
+    line(['Kept products with a received date count toward the ₹20,000 TDS threshold (section 194R). Returned products count as 0. Advisory only. Confirm with your CA.']),
+    '',
+    line(['Received on', 'Brand', 'Brand location', 'Project', 'Type', 'Product', 'Value basis', 'Product value (INR, excl. GST)', 'Kept', 'Counted (INR)', 'Evidence link']),
+    ...s.rows.map(r => line([r.received, r.brand, r.outside ? 'Outside India' : 'India', r.project, r.type, r.product, BASIS_NAME[r.basis] ?? '', r.value ?? '', r.kept ? 'Yes' : 'No (returned)', r.counted, r.link])),
+    '',
+    line(['Brand', 'Brand location', 'Kept products (INR)', 'Crossed ₹20,000']),
+    ...s.perBrand.map(b => line([b.brand, b.outside ? 'Outside India' : 'India', b.total, b.crossed ? 'Yes' : 'No'])),
+    line(['Total', '', s.total, '']),
+  ];
+  return out.join('\r\n') + '\r\n';
+}
+
+/** Saves text as a file in the browser. The BOM lets Excel read ₹ correctly. */
+export function downloadCsv(name: string, text: string) {
+  const url = URL.createObjectURL(new Blob(['﻿' + text], { type: 'text/csv;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
