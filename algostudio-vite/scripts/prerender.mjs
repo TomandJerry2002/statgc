@@ -173,14 +173,13 @@ const head = r => {
   ].join('\n    ');
 };
 
-// The app subdomain serves these same files (app.flowgc.co/ is the dashboard), so there the
-// website snapshot is hidden before it paints instead of flashing until React replaces it.
-const HIDE_ON_APP = `<script>if(location.hostname.indexOf('app.')===0)document.documentElement.setAttribute('data-app-host','')</script>
-    <style>[data-app-host] [data-prerender]{display:none!important}</style>`;
+// The snapshot is for crawlers and link previews only. Visitors never see it: it stays hidden
+// until React replaces it, instead of flashing a bare copy of the page while the app loads.
+const HIDE_SNAPSHOT = `<style>[data-prerender]{display:none!important}</style>`;
 
 for (const r of routes) {
   const html = shell
-    .replace('<head>', `<head>\n    ${HIDE_ON_APP}`)
+    .replace('<head>', `<head>\n    ${HIDE_SNAPSHOT}`)
     .replace(/<title>[\s\S]*?<\/title>/, head(r))
     .replace(/<meta name="description"[^>]*>\s*/, '')
     .replace('<div id="root"></div>', `<div id="root">${r.body}</div>`);
