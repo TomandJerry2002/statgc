@@ -1,0 +1,173 @@
+[
+  {
+    "slug": "how-to-get-paid-as-a-ugc-creator",
+    "title": "How to Get Paid as a UGC Creator (And What to Do When Brands Pay Late)",
+    "topic": "Payments",
+    "filed": "2026-12-03",
+    "minutes": 6,
+    "summary": "How UGC payment works, how to invoice so brands can’t delay you, and the exact follow-up scripts to send when they do anyway.",
+    "body": [
+      {
+        "p": "You delivered the video. The brand LOVED it — “Really Great!” said the email. And then… silence. A month and a half later, you’re STILL writing polite follow-ups to an inbox that never replies."
+      },
+      {
+        "p": "If that sounds familiar, you’re not alone. Late payments are the single most consistent frustration in the UGC creator community. The good news: creators who get paid on time aren’t luckier than you — they just run a system you haven’t been shown yet. This post gives you that system: how UGC payment actually works, how to invoice so brands can’t delay you, and the exact scripts to use when they do anyway."
+      },
+      {
+        "h": "How UGC Creators Actually Get Paid"
+      },
+      {
+        "p": "Most UGC deals settle through one of four methods:"
+      },
+      {
+        "ul": [
+          "**Bank transfer** — the most common for established creators. Fast and free domestically, but share details only with verified brands.",
+          "**PayPal** — standard for international brands. Easy, but fees eat 3–5% and holds can delay your money.",
+          "**Wise** — increasingly popular for cross-border deals because fees are far lower than PayPal’s.",
+          "**Platform escrow** — some marketplaces hold funds until content is approved. Safer for new creators working with unknown brands."
+        ]
+      },
+      {
+        "p": "Then there’s the vocabulary on every invoice: payment terms. “Net-30” means the brand pays within 30 days of receiving your invoice. Net-15 means 15 days. Net-60 means you’re waiting two months — avoid accepting it by default."
+      },
+      {
+        "p": "Here’s the part nobody tells beginners: **the payment clock starts when the brand RECEIVES YOUR INVOICE, not when the brand approves your video.** Which means the single biggest lever on how fast you get paid is when you send the invoice — and most creators send it days or weeks late."
+      },
+      {
+        "h": "Before You Even Start Filming: Set the Terms in Writing"
+      },
+      {
+        "p": "Before you shoot a single frame, get three things confirmed in writing (email is fine):"
+      },
+      {
+        "ul": [
+          "**The amount** — total fee, including any usage rights (how long the brand will use the video for).",
+          "**The due date** — “Payment within 30 days of invoice” beats “payment after campaign” every time.",
+          "**The late-payment terms** — what happens if the due date passes."
+        ]
+      },
+      {
+        "p": "On the terms: ask for Net-15 or Net-30. Creators who default to Net-60 routinely wait two months for routine deals, which is not ideal. If a brand pushes back, Net-30 is a fair compromise."
+      },
+      {
+        "p": "Add a late-fee clause while you’re at it. Something like this (if you’re going for Net-15):"
+      },
+      {
+        "quote": "Payments not received within 15 days of the invoice due date will incur a late fee of 2% of the outstanding amount per month."
+      },
+      {
+        "p": "A small flat fee works too. You may never enforce it — its job is to make your invoice feel like a real accounts-payable item instead of a favor."
+      },
+      {
+        "p": "For first-time brands or deals with big usage-rights packages, we recommend asking for a 50% deposit upfront. Simple phrasing:"
+      },
+      {
+        "quote": "I ask for 50% upfront on first collaborations, with the balance due Net-15 after delivery."
+      },
+      {
+        "p": "Or, in a more casual tone:"
+      },
+      {
+        "quote": "For first-time collabs, I ask for half the payment upfront. The rest is due within 15 days after I deliver the content."
+      },
+      {
+        "p": "**Red flags at this stage:** no named billing contact, “we’ll sort payment after the campaign goes live, so just wait,” or refusal to put terms in writing. Any one of these predicts a late payment — treat it as a no-go."
+      },
+      {
+        "h": "The Invoice That Gets You Paid Fast"
+      },
+      {
+        "p": "**Rule one: invoice the day your content is approved.** Not Friday. Not the end of the month. THE DAY. Every day of delay shifts your entire payment window back."
+      },
+      {
+        "p": "**Rule two: send it to the person who pays.** The marketing manager who hired you usually isn’t the one who processes invoices. Ask during onboarding: “Could I get the accounts/billing email for invoicing?”"
+      },
+      {
+        "p": "**Rule three: make the invoice impossible to delay.** Brands’ most common excuse for late payment is a “vague invoice” that accounting can’t match to a purchase order. Your invoice must include:"
+      },
+      {
+        "ul": [
+          "Your legal name (or business name) and address",
+          "Your tax ID — PAN or GSTIN if you’re in India",
+          "The brand’s legal entity name and billing address (not just the Instagram handle)",
+          "A unique invoice number and the invoice date",
+          "Itemized deliverables — “3 × 30-second UGC videos, TikTok usage rights (30 days)” — not just “content creation”",
+          "Usage rights priced as a separate line — this is where most creators undercharge and confuse finance teams",
+          "Total amount due and the due date",
+          "Payment instructions: bank details, UPI ID, or PayPal link",
+          "A reference to the contract or agreement, so accounting can match it to a PO"
+        ]
+      },
+      {
+        "p": "FlowGC generates invoices with every one of these fields pre-filled from your deal record — so “vague invoice” can never be the excuse."
+      },
+      {
+        "h": "When Payment Is Late: The Follow-Up System"
+      },
+      {
+        "p": "First, define “late” properly: a payment is late the day after the due date on your invoice — the one the brand agreed to. There is no grace period you didn’t agree to. Don’t wait one out of politeness, because they’ll do it again."
+      },
+      {
+        "p": "Here’s the follow-up rhythm that works. Copy these scripts."
+      },
+      {
+        "script": "Hi [Name], following up on the invoice for [project name], which was due yesterday. I’ve re-attached it here along with payment details. Let me know if anything’s needed from my side to process it. Thanks!",
+        "label": "Day 1 past due — the friendly nudge (assume it’s an oversight)"
+      },
+      {
+        "script": "Hi [Name], the invoice is now a week past due. Per our agreement, a late fee applies after [X] days, so I wanted to flag it before that kicks in. Could you confirm when the payment will be processed?",
+        "label": "Day 7 — the firm follow-up (mention the late fee before it kicks in)"
+      },
+      {
+        "p": "This single line — naming the late fee before it triggers — unblocks a surprising number of payments."
+      },
+      {
+        "script": "Hi [Name], following up on the invoice, still outstanding. Please advise on the payment timeline.",
+        "label": "Every 5 business days after — brief and professional"
+      },
+      {
+        "p": "One or two lines. No apology. No emotion. Reply in the same email thread every time — that thread is your paper trail, and consistency signals you won’t forget."
+      },
+      {
+        "script": "Hi [Name], the invoice is now 30 days past due. As discussed in our agreement, I’m pausing any new work for [Brand] until the balance, including the accrued late fee, is cleared. Please confirm the payment date this week.",
+        "label": "Day 30 — escalate"
+      },
+      {
+        "p": "And the golden rule of late payments: **don’t deliver new content for a brand with an unpaid invoice.** New work is your only leverage — don’t hand it over while old work is unpaid. Hold your ground."
+      },
+      {
+        "h": "When a Brand Ghosts You"
+      },
+      {
+        "p": "This pattern is painfully common: clean edits delivered, invoice sent, and then the accounting inbox goes silent for 60 days — sometimes because a startup has quietly paused operations."
+      },
+      {
+        "p": "When a week of follow-ups gets no reply, start the ghost protocol:"
+      },
+      {
+        "ul": [
+          "**Change the channel.** Email → LinkedIn → back to the person who hired you directly. Attach the invoice to every message you send.",
+          "**Check the company still exists.** Before you assume bad faith, look at their website, recent social posts, and any funding news.",
+          "**Set a write-off rule.** After three follow-ups, let small amounts go (under ₹5,000 / $100). For bigger invoices, send a formal letter demanding payment — with the paper trail in your email thread, this is straightforward.",
+          "**Stop it happening again.** Ask for a deposit, use escrow, or confirm the brand is funded before working with anyone new."
+        ]
+      },
+      {
+        "h": "Track Everything So Nothing Slips"
+      },
+      {
+        "p": "The real secret of creators who always get paid on time: they invoice right away, know the exact due date of every payment, and follow up on a fixed schedule without having to think about it."
+      },
+      {
+        "p": "That means keeping a record, per deal, of the amount, invoice number, date sent, due date, follow-up dates, and current status. A spreadsheet will do the job — until you’re tracking five deals with three invoices past due. That’s exactly when you’ll hit the limits of manual tracking."
+      },
+      {
+        "p": "FlowGC tracks the payment status of every deal and reminds you the day an invoice goes late — so getting paid stops being a second job on top of your actual one."
+      },
+      {
+        "cta": "Start tracking your deals with FlowGC",
+        "href": "https://www.flowgc.co"
+      }
+    ]
+  }
+]

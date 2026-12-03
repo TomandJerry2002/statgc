@@ -38,7 +38,7 @@ const homeBody = `
 <div data-prerender style="${T};background:#07060F;color:#F3F4F8">
   <header style="padding:22px clamp(20px,3vw,40px);display:flex;justify-content:space-between;align-items:center;gap:16px">
     <a href="/" style="color:#FFFFFF;text-decoration:none;font-size:22px;font-weight:600">FlowGC</a>
-    <nav style="display:flex;gap:20px"><a href="#what" style="color:#FFFFFF;text-decoration:none">What it does</a><a href="#how" style="color:#FFFFFF;text-decoration:none">How it works</a><a href="#brands" style="color:#FFFFFF;text-decoration:none">Brands</a><a href="/login" style="color:#FFFFFF;text-decoration:none">Log in</a></nav>
+    <nav style="display:flex;gap:20px"><a href="#what" style="color:#FFFFFF;text-decoration:none">What it does</a><a href="#how" style="color:#FFFFFF;text-decoration:none">How it works</a><a href="#brands" style="color:#FFFFFF;text-decoration:none">Brands</a><a href="/blog" style="color:#FFFFFF;text-decoration:none">Blog</a><a href="/login" style="color:#FFFFFF;text-decoration:none">Log in</a></nav>
   </header>
   <main id="top">
     <section style="min-height:calc(100vh - 80px);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 24px">
@@ -70,6 +70,37 @@ const legal = (h, intro) => `
   <h1 style="font-family:Jost,sans-serif;font-weight:500">${h}</h1>
   <p>${intro}</p>
   <p><a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/data">Data collection</a></p>
+</div>`;
+
+// Blog posts, shared with src/content/blog.ts. **bold** in text becomes <strong>.
+const POSTS = JSON.parse(readFileSync(fileURLToPath(new URL('../src/content/blog-posts.json', import.meta.url)), 'utf8'))
+  .sort((a, b) => b.filed.localeCompare(a.filed));
+const md = s => esc(s).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+const strip = s => s.replace(/\*\*/g, '');
+const block = b =>
+  b.h ? `<h2>${esc(b.h)}</h2>`
+  : b.p ? `<p>${md(b.p)}</p>`
+  : b.ul ? `<ul>${b.ul.map(li => `<li>${md(li)}</li>`).join('')}</ul>`
+  : b.quote ? `<blockquote>${md(b.quote)}</blockquote>`
+  : b.script ? `<figure><figcaption>${esc(b.label)}</figcaption><p>${md(b.script)}</p></figure>`
+  : b.cta ? `<p><a href="${esc(b.href)}">${esc(b.cta)}</a></p>` : '';
+
+const blogBody = `
+<div data-prerender style="${T};max-width:720px;margin:0 auto;padding:72px 24px;color:#2E2E33">
+  <p><a href="/" style="color:#5A43B5">FlowGC</a></p>
+  <h1 style="font-family:Jost,sans-serif;font-weight:500">Notes on getting paid</h1>
+  <p>Rates, payment terms, GST and TDS, and what to do when a brand pays late. Written for creators in India.</p>
+  <ol>${POSTS.map(p => `<li><a href="/blog/${p.slug}">${esc(p.title)}</a><p>${esc(p.summary)}</p></li>`).join('')}</ol>
+</div>`;
+
+const postBody = p => `
+<div data-prerender style="${T};max-width:680px;margin:0 auto;padding:72px 24px;color:#2E2E33;line-height:1.7">
+  <p><a href="/blog" style="color:#5A43B5">FlowGC blog</a></p>
+  <article>
+    <h1 style="font-family:Jost,sans-serif;font-weight:500">${esc(p.title)}</h1>
+    <p><time datetime="${p.filed}">${p.filed}</time> · ${esc(p.topic)} · ${p.minutes} min read</p>
+    ${p.body.map(block).join('\n    ')}
+  </article>
 </div>`;
 
 const routes = [
@@ -112,6 +143,13 @@ const routes = [
   { path: '/privacy', title: 'Privacy Policy · FlowGC', desc: 'How FlowGC collects, uses and protects your data, and the rights you have over it.', body: privacyBody, priority: '0.3' },
   { path: '/terms', title: 'Terms and Conditions · FlowGC', desc: 'The terms for using the FlowGC website, web app and mobile app.', body: legal('Terms and Conditions', 'These terms cover your use of the FlowGC website, web app and mobile app.'), priority: '0.3' },
   { path: '/data', title: 'Data Collection · FlowGC', desc: 'Every type of data FlowGC collects, why, who it is shared with and how long it is kept.', body: legal('Data Collection', 'A plain list of the data FlowGC collects, why we need it, who processes it and how long we keep it.'), priority: '0.3' },
+  { path: '/blog', title: 'Blog · FlowGC', desc: 'Rates, payment terms, GST and TDS, and what to do when a brand pays late. Written for creators in India.', body: blogBody, priority: '0.7' },
+  ...POSTS.map(p => ({ path: '/blog/' + p.slug, title: p.title + ' · FlowGC', desc: p.summary, body: postBody(p), priority: '0.6', type: 'article',
+    ld: [{ '@context': 'https://schema.org', '@type': 'BlogPosting', headline: p.title, description: p.summary,
+      datePublished: p.filed, mainEntityOfPage: SITE + '/blog/' + p.slug, inLanguage: 'en-IN',
+      wordCount: p.body.flatMap(b => [b.h, b.p, b.quote, b.script, ...(b.ul || [])]).filter(Boolean).map(strip).join(' ').split(/\s+/).length,
+      author: { '@type': 'Organization', name: 'FlowGC', url: SITE + '/' },
+      publisher: { '@type': 'Organization', name: 'FlowGC', logo: { '@type': 'ImageObject', url: SITE + '/assets/icon-512.png' } } }] })),
 ];
 
 const head = r => {
@@ -121,7 +159,7 @@ const head = r => {
     `<meta name="description" content="${esc(r.desc)}" />`,
     `<link rel="canonical" href="${url}" />`,
     `<meta name="robots" content="${r.index === false ? 'noindex,follow' : 'index,follow'}" />`,
-    `<meta property="og:type" content="website" />`,
+    `<meta property="og:type" content="${r.type || 'website'}" />`,
     `<meta property="og:site_name" content="FlowGC" />`,
     `<meta property="og:title" content="${esc(r.title)}" />`,
     `<meta property="og:description" content="${esc(r.desc)}" />`,
