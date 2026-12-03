@@ -176,10 +176,13 @@ const head = r => {
 // The snapshot is for crawlers and link previews only. Visitors never see it: it stays hidden
 // until React replaces it, instead of flashing a bare copy of the page while the app loads.
 const HIDE_SNAPSHOT = `<style>[data-prerender]{display:none!important}</style>`;
+// Extra head tags go after the charset line: the Google tag in index.html must stay first in <head>.
+const CHARSET = '<meta charset="UTF-8" />';
+if (!shell.includes(CHARSET)) throw new Error('prerender: index.html is missing ' + CHARSET);
 
 for (const r of routes) {
   const html = shell
-    .replace('<head>', `<head>\n    ${HIDE_SNAPSHOT}`)
+    .replace(CHARSET, `${CHARSET}\n    ${HIDE_SNAPSHOT}`)
     .replace(/<title>[\s\S]*?<\/title>/, head(r))
     .replace(/<meta name="description"[^>]*>\s*/, '')
     .replace('<div id="root"></div>', `<div id="root">${r.body}</div>`);
@@ -189,7 +192,7 @@ for (const r of routes) {
 }
 
 // The app shell for everything else (the SPA fallback) stays out of search results.
-writeFileSync(join(DIST, '200.html'), shell.replace('<head>', '<head>\n    <meta name="robots" content="noindex" />'));
+writeFileSync(join(DIST, '200.html'), shell.replace(CHARSET, `${CHARSET}\n    <meta name="robots" content="noindex" />`));
 
 // App pages (/app, /mobile, /invoice, /lab, /close-up) stay crawlable on purpose: they serve
 // 200.html with noindex, and Google only drops a page it is allowed to fetch and see that on.
