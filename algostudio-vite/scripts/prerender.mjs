@@ -15,7 +15,7 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(
 // Homepage questions, shared with src/screens/FlowGCFaq.tsx
 const FAQ = JSON.parse(readFileSync(fileURLToPath(new URL('../src/content/faq.json', import.meta.url)), 'utf8'));
 
-const DESC ='FlowGC turns your WhatsApp and DM brand chats into a clear deal page, so you know what was promised, what’s due, and when the money lands.';
+const DESC ='Finance Management App For UGC Creators.';
 
 const sections = [
   { id: 'what', h: 'Everything a brand deal needs, from the offer to the last payment' },

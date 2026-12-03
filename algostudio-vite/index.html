@@ -2,23 +2,32 @@
 <html lang="en-IN">
   <head>
     <script>
-      // Google tag (GTM-KX255KNB), public site only: not on app.flowgc.co, previews or localhost,
-      // and not on brand links (/d/, /a/), whose URLs carry private tokens.
+      // Google tag (GTM-KX255KNB) on flowgc.co, www and app. Not on previews or localhost, and not on
+      // brand links (/d/, /a/), whose URLs carry private tokens. Coming back from Google sign-in, the URL
+      // holds the session (#access_token=…); the tag waits until Supabase has cleared it (up to 15s, else skipped).
       window.dataLayer = window.dataLayer || [];
       function gtag(){dataLayer.push(arguments);}
       gtag('js', new Date());
-      if (/^(www\.)?flowgc\.co$/.test(location.hostname) && !/^\/(d|a)\//.test(location.pathname)) {
-        var gt = document.createElement('script');
-        gt.async = true;
-        gt.src = 'https://www.googletagmanager.com/gtm.js?id=GTM-KX255KNB';
-        document.head.appendChild(gt);
-      }
+      (function () {
+        if (!/^((www|app)\.)?flowgc\.co$/.test(location.hostname) || /^\/(d|a)\//.test(location.pathname)) return;
+        var secret = function () { return /(access_token|refresh_token|provider_token|[?&#]code)=/.test(location.search + location.hash); };
+        var load = function () {
+          var gt = document.createElement('script');
+          gt.async = true;
+          gt.src = 'https://www.googletagmanager.com/gtm.js?id=GTM-KX255KNB';
+          document.head.appendChild(gt);
+        };
+        if (!secret()) return load();
+        var tries = 0, t = setInterval(function () {
+          if (!secret()) { clearInterval(t); load(); } else if (++tries > 60) clearInterval(t);
+        }, 250);
+      })();
     </script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#07060F" />
     <title>FlowGC</title>
-    <meta name="description" content="FlowGC turns your WhatsApp and DM brand chats into a clear deal page, so you know what was promised, what’s due, and when the money lands." />
+    <meta name="description" content="Finance Management App For UGC Creators." />
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="icon" type="image/png" sizes="48x48" href="/assets/favicon-48.png" />
     <link rel="icon" type="image/png" sizes="96x96" href="/assets/favicon-96.png" />
