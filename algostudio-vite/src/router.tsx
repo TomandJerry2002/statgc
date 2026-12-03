@@ -72,6 +72,7 @@ const siteRoutes = [
   { path: '/terms', element: screen(() => import('./screens/FlowGCTerms')) },
   { path: '/data', element: screen(() => import('./screens/FlowGCDataCollection')) },
   { path: '/close-up', element: screen(() => import('./screens/FlowGCCloseUp')) },
+  { path: '/blog', element: page(() => import('./pages/Blog')) },
   ...(split ? [
     { path: '/login', element: toApp('/login') },
     { path: '/app/*', element: <Away to={() => APP_ORIGIN + (location.pathname.replace(/^\/app/, '') || '/')} /> },
