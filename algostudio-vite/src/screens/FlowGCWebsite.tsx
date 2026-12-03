@@ -775,7 +775,6 @@ class Component extends DCLogic {
       climbCanvas: this._climbEl || (this._climbEl = React.createElement('canvas', { ref: this.climbCvRef, style: { position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block' } })),
       climbScale: scale,
       climbHint: act === 3 ? 'Offer to paid' : 'Scroll to climb', climbHintOp: 1,
-      climbLeave: () => this.setState({ climbHov: -1 }),
       climbTexts: D.map(([w, title, body], i) => {
         const on = i === act;
         return { status: w, title, body, hidden: on ? 'false' : 'true',
