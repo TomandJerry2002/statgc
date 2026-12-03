@@ -72,11 +72,11 @@ const legal = (h, intro) => `
   <p><a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/data">Data collection</a></p>
 </div>`;
 
-// Blog posts, shared with src/content/blog.ts. **bold** in text becomes <strong>.
+// Blog posts, shared with src/content/blog.ts. **bold** in text becomes <strong>, [text](/path) becomes a link.
 const POSTS = JSON.parse(readFileSync(fileURLToPath(new URL('../src/content/blog-posts.json', import.meta.url)), 'utf8'))
   .sort((a, b) => b.filed.localeCompare(a.filed));
-const md = s => esc(s).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-const strip = s => s.replace(/\*\*/g, '');
+const md = s => esc(s).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>').replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<a href="$2">$1</a>');
+const strip = s => s.replace(/\*\*/g, '').replace(/\[([^\]]+)\]\([^)\s]+\)/g, '$1');
 const block = b =>
   b.h ? `<h2>${esc(b.h)}</h2>`
   : b.p ? `<p>${md(b.p)}</p>`

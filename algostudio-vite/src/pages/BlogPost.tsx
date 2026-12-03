@@ -8,17 +8,24 @@ import NotFound from './NotFound';
 // flowgc.co/blog/:slug. The post opens with the same ledger line the index shows (filed, topic, read time),
 // then reads as a single column. Scripts to copy sit in ruled boxes so they stand apart from the prose.
 
-// **bold** inside any block's text.
+// **bold** and [link text](/path) inside any block's text. Links to our own pages open in the same tab.
 function Inline({ text }: { text: string }) {
   return (
     <>
-      {text.split(/(\*\*[^*]+\*\*)/).map((part, i) =>
-        part.startsWith('**') ? (
-          <strong key={i} className="font-semibold text-[#111111]">{part.slice(2, -2)}</strong>
-        ) : (
-          <Fragment key={i}>{part}</Fragment>
-        ),
-      )}
+      {text.split(/(\*\*[^*]+\*\*|\[[^\]]+\]\([^)\s]+\))/).map((part, i) => {
+        if (part.startsWith('**')) return <strong key={i} className="font-semibold text-[#111111]">{part.slice(2, -2)}</strong>;
+        const link = part.match(/^\[([^\]]+)\]\(([^)\s]+)\)$/);
+        if (link) {
+          const external = /^https?:/.test(link[2]);
+          return (
+            <a key={i} href={link[2]} {...(external && { target: '_blank', rel: 'noopener' })}
+              className="text-[#5A43B5] underline decoration-[#5A43B5]/40 underline-offset-[3px] transition-colors hover:decoration-[#5A43B5]">
+              {link[1]}
+            </a>
+          );
+        }
+        return <Fragment key={i}>{part}</Fragment>;
+      })}
     </>
   );
 }

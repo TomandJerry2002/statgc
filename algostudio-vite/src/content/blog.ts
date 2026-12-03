@@ -1,6 +1,7 @@
 // Blog posts for flowgc.co/blog live in blog-posts.json (scripts/prerender.mjs reads the same file).
 // Add a post by appending an entry; the newest `filed` date is listed first.
-// A post's body is a list of blocks. Text inside any block may use **bold**.
+// A post's body is a list of blocks. Text inside any block may use **bold** and [link text](/path):
+// link to our own pages with a path (/blog/other-slug, /#how), and to other sites with a full https:// URL.
 import posts from './blog-posts.json';
 
 export const TOPICS = ['Rates', 'Payments', 'Contracts', 'Tax'] as const;

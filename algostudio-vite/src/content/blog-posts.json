@@ -99,7 +99,7 @@
         ]
       },
       {
-        "p": "FlowGC generates invoices with every one of these fields pre-filled from your deal record — so “vague invoice” can never be the excuse."
+        "p": "[FlowGC generates invoices](/#what) with every one of these fields pre-filled from your deal record — so “vague invoice” can never be the excuse."
       },
       {
         "h": "When Payment Is Late: The Follow-Up System"
@@ -162,11 +162,11 @@
         "p": "That means keeping a record, per deal, of the amount, invoice number, date sent, due date, follow-up dates, and current status. A spreadsheet will do the job — until you’re tracking five deals with three invoices past due. That’s exactly when you’ll hit the limits of manual tracking."
       },
       {
-        "p": "FlowGC tracks the payment status of every deal and reminds you the day an invoice goes late — so getting paid stops being a second job on top of your actual one."
+        "p": "FlowGC tracks the payment status of every deal and [reminds you the day an invoice goes late](/#how) — so getting paid stops being a second job on top of your actual one."
       },
       {
         "cta": "Start tracking your deals with FlowGC",
-        "href": "https://www.flowgc.co"
+        "href": "/login"
       }
     ]
   }
