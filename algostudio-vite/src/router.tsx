@@ -93,6 +93,11 @@ const siteRoutes = [
   { path: '/mobile/flow', element: screen(() => import('./screens/FlowGCMobileFlow')) },
   { path: '/mobile/redesign', element: screen(() => import('./screens/MobileRedesign')) },
   { path: '/lab', element: page(() => import('./pages/Lab')) },
+  // Dev only: the dashboard and mobile app on demo data, no sign-in.
+  ...(import.meta.env.DEV ? [
+    { path: '/preview/app/*', element: screen(() => import('./screens/FlowGCApp'), { urlBase: '/preview/app' }) },
+    { path: '/preview/mobile', element: screen(() => import('./screens/FlowGCMobile')) },
+  ] : []),
   { path: '*', element: page(() => import('./pages/NotFound')) },
 ];
 
