@@ -16,7 +16,7 @@ import BrowserCopyNote from '@/components/BrowserCopyNote';
 import { downloadInvoicePdf, pdfName, preloadInvoicePdf } from '@/lib/invoicePdf';
 import { confetti as fireConfetti } from '@/features/confetti';
 import VaultSeal, { vaultText, VAULT_CLOSE_MS } from '@/features/VaultSeal';
-import { isUS, shownRegion, shownTimeZone, setShownRegion, REGIONS, REGION_CHOICES, newDealCurrency, switchRegion, guessRegion, US_PAYOUTS, INVOICE_DEFAULTS, usesIndianTax, usPayoutErrors, barterCurrency, COUNTRIES, brandCountryShown, stateForCountry, LUT_NOTE, extraTermsKey } from '@/lib/region';
+import { isUS, shownRegion, shownTimeZone, setShownRegion, REGIONS, REGION_CHOICES, newDealCurrency, switchRegion, guessRegion, US_PAYOUTS, INVOICE_DEFAULTS, usesIndianTax, usPayoutErrors, barterCurrency, COUNTRIES, brandCountryShown, stateForCountry, LUT_NOTE, extraTermsKey, dealExtrasFor } from '@/lib/region';
 const readExtras = id => { try { return localStorage.getItem(extraTermsKey(id)) === '1'; } catch (_) { return false; } };
 import { usMoney, usDate, usDateShort, usDateLong } from '@/lib/format';
 import RegionAsk from '@/components/RegionAsk';
@@ -468,7 +468,7 @@ class Component extends DCLogic {
     const rowsOf = k => !tax ? usRows(k) : k === 'bank' ? (bankRows.length ? bankRows : S.vals.bank ? [{ k: '', v: S.vals.bank }] : [])
       : k === 'upi' ? (S.vals.upi ? [{ k: 'UPI ID', v: S.vals.upi }] : []) : (S.vals[k] ? [{ k: '', v: S.vals[k] }] : []);
     const picked = methods.filter(m => m.on).map(m => { const rows = rowsOf(m.k); return { ...m, val: rows.length ? rows.map(r => r.v).join(' · ') : 'Add details' }; });
-    const dueIso = I.due === 'On receipt' ? iso(now) : addDays(I.due === '15 days' ? 15 : 30);
+    const dueIso = I.due === 'On receipt' ? iso(now) : addDays(parseInt(I.due, 10) || 30);
     const dueShow = I.due === 'On receipt' ? 'on receipt' : fdateL(dueIso);
     const serverNo = this.props.live && this._billingLive;
     const no = serverNo ? (I.num || '…') : 'INV-' + String(S.invNo).padStart(4, '0');
@@ -573,7 +573,7 @@ class Component extends DCLogic {
       brandFields, meFields, meIds: meIds.join('\n'), toIds: toIds.join('\n'), taxRows: taxes, words, taxNoteTxt: tax ? taxNote(mode) : '', savedNote: serverNo ? 'Saved to your account for every invoice.' : '',
       pdf: () => send('pdf'),
       steps: STEPS.map((l, i) => ({ l, go: () => i <= step && this.setInv({ step: i }), bar: i <= step ? '#7E65D6' : '#E4DEF7', fg: i <= step ? '#15122B' : '#5E5E66' })),
-      dues: ['On receipt', '15 days', '30 days'].map(l => { const on = I.due === l; return { l, on, go: () => this.setInv({ due: l }), bd: on ? '#7E65D6' : '#E4DEF7', bg: on ? '#EFEAFB' : '#FFFFFF', fg: on ? '#5B43BF' : '#15122B' }; }),
+      dues: ['On receipt', '15 days', '30 days', ...(dealExtrasFor({ region: shownRegion(), showExtraTerms: readExtras(this.uid), brandCountry: I.country }).paymentTerms || /^(45|60) /.test(I.due) ? ['45 days', '60 days'] : [])].map(l => { const on = I.due === l; return { l, on, go: () => this.setInv({ due: l }), bd: on ? '#7E65D6' : '#E4DEF7', bg: on ? '#EFEAFB' : '#FFFFFF', fg: on ? '#5B43BF' : '#15122B' }; }),
       onBrand: e => { const val = e.target.value; this.setInv({ brand: val, email: (S.brands[val] || {}).email || I.email }); if (this.brandOf(val.trim())) this.fillInvBrand(val); }, onEmail: e => this.setInv({ email: e.target.value }),
       add: () => this.setInv({ items: [...I.items, { d: '', q: '1', r: '' }] }),
       hasBack: step > 0, notLast: step < 3, blocked, nextOp: blocked ? .45 : 1, nextLabel: step === 2 ? 'Preview invoice' : 'Next: ' + STEPS[step + 1],
