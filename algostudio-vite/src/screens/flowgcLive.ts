@@ -6,7 +6,7 @@ import { supabase } from '@/lib/supabase';
 import { todayIn } from '@/lib/dates';
 import { getMyProfile, updateFullName, updateTaxPct, updateRegion, updateTimezone } from '@/data/profile';
 import { asRegion, setShownRegion, type Region } from '@/lib/region';
-import { moreFromRow, MORE_COLUMNS } from '@/lib/dealTerms';
+import { moreFromRow, MORE_COLUMNS, disclosurePatch } from '@/lib/dealTerms';
 import { isMissingColumn } from '@/data/errors';
 import { listBrands, createBrand, updateBrand, deleteBrand } from '@/data/brands';
 import { listDeals, listWaitingDeals, createDeal, updateDeal, deleteDeal, previewStatus, BARTER_PR, type DealInput } from '@/data/deals';
@@ -29,6 +29,10 @@ export type UIPost = {
   id: string; dealId: string | null; title: string; platform: string; format: string;
   date: string; time: string; draft: boolean; remind: 'none' | '1h' | '1d';
   caption: string; approval: string; postedAt: string; url: string;
+  /** Needs an ad disclosure (#ad / Paid partnership), migration 19. */
+  disclosure?: boolean;
+  /** What it was when the form opened, so an untouched post doesn't send it. */
+  disclosureWas?: boolean;
 };
 
 const REMIND_MIN = { none: null, '1h': 60, '1d': 1440 } as const;
@@ -37,11 +41,14 @@ const toUIPost = (p: Post): UIPost => ({
   date: p.post_on, time: p.post_at ? p.post_at.slice(0, 5) : '', draft: p.is_draft,
   remind: p.remind_minutes_before === 60 ? '1h' : p.remind_minutes_before === 1440 ? '1d' : 'none',
   caption: p.caption ?? '', approval: p.approval_due_on ?? '', postedAt: p.posted_at ?? '', url: p.post_url ?? '',
+  disclosure: !!(p as { disclosure_required?: boolean }).disclosure_required,
 });
 const postToDb = (x: Omit<UIPost, 'id' | 'postedAt' | 'url'>): PostInput => ({
   deal_id: x.dealId || null, title: x.title.trim(), platform: x.platform, format: x.format,
   post_on: x.date, post_at: x.time || null, is_draft: x.draft, remind_minutes_before: REMIND_MIN[x.remind],
   caption: x.caption.trim() || null, approval_due_on: x.approval || null,
+  // Only when ticked or changed, so a post that never used it saves exactly as before.
+  ...disclosurePatch(x.disclosure, x.disclosureWas),
 });
 
 const toDb = (t: UIDates) => ({

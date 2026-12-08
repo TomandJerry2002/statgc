@@ -432,6 +432,7 @@ export type Database = {
       }
       scheduled_posts: {
         Row: {
+          disclosure_required: boolean
           approval_due_on: string | null
           caption: string | null
           created_at: string
@@ -453,6 +454,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          disclosure_required?: boolean
           approval_due_on?: string | null
           caption?: string | null
           created_at?: string
@@ -473,6 +475,7 @@ export type Database = {
           user_id?: string
         }
         Update: {
+          disclosure_required?: boolean
           approval_due_on?: string | null
           caption?: string | null
           created_at?: string

@@ -96,3 +96,10 @@ export function hasEnteredExtras(m: DealMore): boolean {
 
 /** Column names of the patch, so a save can retry without them if the database doesn't have them yet. */
 export const MORE_COLUMNS = COLUMNS.map(c => c[1]);
+
+/**
+ * scheduled_posts.disclosure_required for a save: only when it is ticked or was ticked when the form opened,
+ * so a post that never used disclosure saves exactly as before (and works before migration 19).
+ */
+export const disclosurePatch = (now?: boolean, was?: boolean): { disclosure_required?: boolean } =>
+  now || was ? { disclosure_required: !!now } : {};

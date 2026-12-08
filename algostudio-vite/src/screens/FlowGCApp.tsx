@@ -1088,13 +1088,15 @@ class Component extends DCLogic {
       return { id: d.id, brand: this.brandOf(d.brandId).name, project: d.project, status: st,
         agreed: d.dates.agreed, delivered: d.dates.delivered, invoiced: d.dates.invoiced, paid: st === 'paid' ? (got.pop() || '') : '',
         openPays: d.payments.map(p => ({ p, c: calc(p, d) })).filter(x => ['overdue', 'waiting', 'disputed'].includes(x.c.st))
-          .map(x => ({ amount: x.c.rem, currency: d.currency, due: x.p.dueDate || '' })) };
+          .map(x => ({ amount: x.c.rem, currency: d.currency, due: x.p.dueDate || '' })),
+        disclosure: { show: dealExtrasFor({ region: S.region || 'IN', showExtraTerms: !!S.showExtras, brandCountry: this.brandOf(d.brandId).country, dealHasExtras: hasEnteredExtras(d.more || MORE_DEFAULTS) }).disclosure,
+          on: !!(d.more && d.more.disclose) } };
     }).sort((a, b) => order[a.status] - order[b.status] || (b.agreed || '').localeCompare(a.agreed || ''));
     const ok = r => r.ok;
     const local = (fn, msg) => { this.setState(fn); if (msg) this.toast(msg); return Promise.resolve(true); };
     const stepMsg = (dealId, step) => `${this.brandOf((S.deals.find(d => d.id === dealId) || {}).brandId).name} deal marked ${step === 'delivered' ? 'Delivered' : 'Invoiced'}`;
     return {
-      today: TODAY, timezone: S.tz, deals, posts: S.posts,
+      today: TODAY, timezone: S.tz, deals, posts: S.posts, disclosurePersonal: dealExtrasFor({ region: S.region || 'IN', showExtraTerms: !!S.showExtras }).disclosure,
       onSave: (id, x) => {
         const msg = x.draft ? 'Saved as draft' : id ? 'Reel updated' : 'Reel scheduled';
         if (LIVE) return this.write(() => actions.savePost(id, x), msg).then(ok);

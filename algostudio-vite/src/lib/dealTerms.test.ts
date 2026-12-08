@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { commissionSplit, dueDateFor, MORE_DEFAULTS, moreErrors, moreFromRow, morePatch } from '@/lib/dealTerms';
+import { commissionSplit, disclosurePatch, dueDateFor, MORE_DEFAULTS, moreErrors, moreFromRow, morePatch } from '@/lib/dealTerms';
 
 describe('payment terms: due date = invoice date + terms', () => {
   it('counts calendar days from the invoice date', () => {
@@ -54,5 +54,17 @@ describe('form ↔ database', () => {
     const m = { ...MORE_DEFAULTS, killFee: '-5', commission: '120', usageStart: '2027-03-01' };
     expect(Object.keys(moreErrors(m, '2027-02-28')).sort()).toEqual(['commission', 'killFee', 'usageStart']);
     expect(moreErrors(MORE_DEFAULTS)).toEqual({});
+  });
+});
+
+describe('planned post disclosure (Phase 3e)', () => {
+  it('a post that never used disclosure sends nothing new', () => {
+    expect(disclosurePatch(false, false)).toEqual({});
+    expect(disclosurePatch(undefined, undefined)).toEqual({});
+  });
+  it('ticking sends true; unticking a ticked post sends false; keeping it ticked sends true', () => {
+    expect(disclosurePatch(true, false)).toEqual({ disclosure_required: true });
+    expect(disclosurePatch(false, true)).toEqual({ disclosure_required: false });
+    expect(disclosurePatch(true, true)).toEqual({ disclosure_required: true });
   });
 });
