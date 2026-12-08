@@ -12,7 +12,8 @@ import { invoiceSubject, invoiceBody, gmailHref, mailtoHref, copyText } from '@/
 import { STATES, OUTSIDE_INDIA, SAC_SUGGESTION, tidy, gstinState, stateName, taxMode, invoiceTotals, taxNote, amountInWords } from '@/lib/gst';
 import { getBilling, saveBilling, getBrandBilling, saveBrandBilling, peekInvoiceNumber, claimInvoiceNumber } from '@/data/billing';
 import { listBrands } from '@/data/brands';
-import { fieldErrors, billingPatch, brandPatch, readSignature } from '@/lib/invoiceFields';
+import { fieldErrors, billingPatch, brandPatch, readSignature, mergeDetails, pendingLeftovers, applyLeftovers } from '@/lib/invoiceFields';
+import BrowserCopyNote from '@/components/BrowserCopyNote';
 import { downloadInvoicePdf, pdfName, preloadInvoicePdf } from '@/lib/invoicePdf';
 
 
@@ -81,7 +82,7 @@ const BLANK = {
   pay: { name: '', bank: '', acct: '', ifsc: '', swift: '', upi: '', paypal: '', stripe: '', wise: '' }
 };
 // Your details and payment info, shared by every invoice (a draft per deal keeps the rest).
-const SENDER = ['me', 'pay', 'methods', 'paper', 'prefix'];
+const SENDER = ['me', 'pay', 'methods', 'paper', 'prefix', 'browserOnly'];
 // Drafts saved before GST fields existed had one free-text "tax" line: pull a GSTIN / PAN out of it.
 const upgradeMe = me => {
   if (!me || me.pan !== undefined) return me;
@@ -187,13 +188,15 @@ class Component extends DCLogic {
         if (x) Object.assign(start, fromDeal(x));
       }
       if (x && x.deal.brand_id) start.to = { ...start.to, brandId: x.deal.brand_id };
-      // The account wins over the browser for anything it has.
+      // Account vs this browser's copy (lib/invoiceFields.ts): once the account has saved its details it wins,
+      // empty fields included; browser values it lacks wait in the note. Before that, the browser fills gaps.
+      start.browserOnly = null;
       if (billing) {
-        const b = billing, keep = (v, cur) => (v === null || v === undefined ? cur : v);
-        start.me = { ...start.me, address: keep(b.address, start.me.address), state: keep(b.state, start.me.state), pan: keep(b.pan, start.me.pan),
-          gstin: keep(b.gstin, start.me.gstin), gstReg: b.gst_registered, sac: keep(b.sac_code, start.me.sac), sig: keep(b.signature_png, start.me.sig) };
-        start.pay = { ...start.pay, name: keep(b.payout_account_name, start.pay.name), bank: keep(b.payout_bank_name, start.pay.bank), acct: keep(b.payout_account_number, start.pay.acct),
-          ifsc: keep(b.payout_ifsc, start.pay.ifsc), swift: keep(b.payout_swift, start.pay.swift), upi: keep(b.payout_upi, start.pay.upi) };
+        const b = billing, fromBrowser = !!(saved || shared.me || shared.pay);
+        const m = mergeDetails({ me: start.me, pay: start.pay }, b, fromBrowser);
+        start.me = { ...m.me, gstReg: b.gst_registered };
+        start.pay = m.pay;
+        start.browserOnly = pendingLeftovers(m.leftovers, shared.browserOnly, b);
         start.prefix = b.invoice_prefix;
         this._lastBilling = JSON.stringify(billingPatch(start, fieldErrors(start)));
       }
@@ -441,6 +444,9 @@ export default class InvoiceGenerator extends Component {
     return (
       <DCHost id="InvoiceGenerator" css={CSS} links={LINKS} hostStyle={this.props.__hostStyle}>
         <datalist id="inv-brands">{(v.brandNames || []).map(n => <option key={n} value={n} />)}</datalist>
+        {v.askSent ? null : <BrowserCopyNote leftovers={this.state.browserOnly}
+          onUse={() => this.setState(s => ({ ...applyLeftovers(s, s.browserOnly), browserOnly: null }))}
+          onDiscard={() => this.setState({ browserOnly: null })} />}
         {v.askSent ? (<div role="dialog" aria-label="Did you send it?" style={{"position":"fixed","left":"50%","bottom":"24px","transform":"translateX(-50%)","zIndex":"50","width":"min(460px, calc(100vw - 32px))","display":"flex","alignItems":"center","gap":"12px","flexWrap":"wrap","padding":"14px 14px 14px 18px","borderRadius":"16px","background":"#FFFFFF","border":"1px solid #E4E2EC","boxShadow":"0 12px 32px rgba(38,26,92,.18)"}}>
           <span style={{"flex":"1","minWidth":"180px","display":"flex","flexDirection":"column","gap":"2px"}}><b style={{"fontSize":"15px","fontWeight":"800"}}>Did you send it?</b><span style={{"fontSize":"13px","fontWeight":"600","color":"#5E5E66"}}>We'll mark the deal as invoiced.</span></span>
           <button type="button" onClick={v.notYet} style={{"appearance":"none","cursor":"pointer","height":"40px","padding":"0 14px","borderRadius":"12px","border":"1px solid #E4E2EC","background":"#FFFFFF","fontSize":"14px","fontWeight":"800"}} className="p-invoicegenerator-1">Not yet</button>

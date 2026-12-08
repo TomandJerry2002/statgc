@@ -55,3 +55,65 @@ export const readSignature = (file: File) => new Promise<string>((res, rej) => {
   img.onerror = () => { URL.revokeObjectURL(url); rej(new Error("That file isn't an image.")); };
   img.src = url;
 });
+
+// ---------------------------------------------------------------------
+// Account vs browser copy (migration 18: profiles.billing_saved_at)
+// ---------------------------------------------------------------------
+// Before the account has ever saved its invoice details (billing_saved_at null), an empty account field
+// means "not saved yet" and this browser's copy fills it, as before; the next save uploads it. Once the
+// account has saved them, the account wins, empty fields included, so a detail cleared on one device
+// doesn't come back from another device's old copy. A browser value the account doesn't have is not
+// dropped silently: it becomes a "leftover" the creator can use or discard.
+
+export type DetailGroup = 'me' | 'pay';
+/** [group, form key, profiles column, label shown in the note] */
+export const DETAIL_FIELDS: [DetailGroup, string, string, string][] = [
+  ['me', 'address', 'address', 'Address'], ['me', 'state', 'state', 'State'], ['me', 'pan', 'pan', 'PAN'],
+  ['me', 'gstin', 'gstin', 'GSTIN'], ['me', 'sac', 'sac_code', 'SAC code'], ['me', 'sig', 'signature_png', 'Signature'],
+  ['pay', 'name', 'payout_account_name', 'Account name'], ['pay', 'bank', 'payout_bank_name', 'Bank name'],
+  ['pay', 'acct', 'payout_account_number', 'Account number'], ['pay', 'ifsc', 'payout_ifsc', 'IFSC'],
+  ['pay', 'swift', 'payout_swift', 'SWIFT code'], ['pay', 'upi', 'payout_upi', 'UPI ID'],
+];
+export type Leftover = { group: DetailGroup; key: string; label: string; value: string };
+type Details = { me: Record<string, any>; pay: Record<string, any> };
+type Account = Record<string, any> & { billing_saved_at?: string | null };
+
+const filled = (v: unknown) => typeof v === 'string' ? v.trim() !== '' : v != null && v !== false;
+const columnOf = (group: string, key: string) => DETAIL_FIELDS.find(f => f[0] === group && f[1] === key)?.[2];
+
+/**
+ * The details to show after loading: the account's, merged with this browser's copy.
+ * `fromBrowser` is false when the form only holds defaults (e.g. the name prefilled from the profile),
+ * so those never count as leftovers.
+ */
+export function mergeDetails(form: Details, account: Account | null, fromBrowser: boolean): Details & { leftovers: Leftover[] } {
+  const me = { ...form.me }, pay = { ...form.pay }, out: Details = { me, pay }, leftovers: Leftover[] = [];
+  if (!account) return { ...out, leftovers };
+  const saved = !!account.billing_saved_at;
+  for (const [group, key, col, label] of DETAIL_FIELDS) {
+    const acc = account[col], cur = out[group][key];
+    if (acc !== null && acc !== undefined) { out[group][key] = acc; continue; }
+    if (!saved) continue;                       // never saved: keep the browser's value (uploaded on next save)
+    out[group][key] = '';                       // saved: the account's empty field wins
+    if (fromBrowser && filled(cur)) leftovers.push({ group, key, label, value: String(cur) });
+  }
+  return { ...out, leftovers };
+}
+
+/**
+ * Leftovers still waiting for "Use them" / "Discard": the ones found now plus the ones stored in this
+ * browser from earlier visits, minus any the account has meanwhile filled in. Null when there are none.
+ */
+export function pendingLeftovers(found: Leftover[], stored: Leftover[] | null | undefined, account: Account | null): Leftover[] | null {
+  const byKey = new Map<string, Leftover>();
+  for (const l of [...(stored || []), ...found]) byKey.set(l.group + '.' + l.key, l);
+  const open = [...byKey.values()].filter(l => { const c = columnOf(l.group, l.key); return !account || !c || account[c] == null; });
+  return open.length ? open : null;
+}
+
+/** "Use them": puts the leftover values into the form (the normal save then uploads them). */
+export function applyLeftovers(form: Details, leftovers: Leftover[] | null): Details {
+  const me = { ...form.me }, pay = { ...form.pay };
+  for (const l of leftovers || []) (l.group === 'me' ? me : pay)[l.key] = l.value;
+  return { me, pay };
+}
