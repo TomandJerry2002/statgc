@@ -2,14 +2,15 @@
 <html lang="en-IN">
   <head>
     <script>
-      // Google tag (GTM-KX255KNB) on flowgc.co, www and app. Not on previews or localhost, and not on
-      // brand links (/d/, /a/), whose URLs carry private tokens. Coming back from Google sign-in, the URL
-      // holds the session (#access_token=…); the tag waits until Supabase has cleared it (up to 15s, else skipped).
+      // Google tag (GTM-KX255KNB) on the public website only: flowgc.co and www. Never on app.flowgc.co
+      // (the logged-in app, whose links carry message text), previews or localhost, and not on the paths that
+      // only redirect to the app (/app, /login, /invoice, /mobile) or on brand links (/d/, /a/), whose URLs carry
+      // private tokens. If a URL ever holds a session (#access_token=…), the tag waits until it is cleared (up to 15s, else skipped).
       window.dataLayer = window.dataLayer || [];
       function gtag(){dataLayer.push(arguments);}
       gtag('js', new Date());
       (function () {
-        if (!/^((www|app)\.)?flowgc\.co$/.test(location.hostname) || /^\/(d|a)\//.test(location.pathname)) return;
+        if (!/^(www\.)?flowgc\.co$/.test(location.hostname) || /^\/(d|a|app|login|invoice|mobile)(\/|$)/.test(location.pathname)) return;
         var secret = function () { return /(access_token|refresh_token|provider_token|[?&#]code)=/.test(location.search + location.hash); };
         var load = function () {
           var gt = document.createElement('script');
