@@ -16,6 +16,7 @@ export type Database = {
     Tables: {
       brands: {
         Row: {
+          country: string | null
           billing_address: string | null
           contact_person: string | null
           created_at: string
@@ -33,6 +34,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          country?: string | null
           billing_address?: string | null
           contact_person?: string | null
           created_at?: string
@@ -49,6 +51,7 @@ export type Database = {
           user_id?: string
         }
         Update: {
+          country?: string | null
           billing_address?: string | null
           contact_person?: string | null
           created_at?: string

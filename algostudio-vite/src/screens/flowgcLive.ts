@@ -7,7 +7,7 @@ import { todayIn } from '@/lib/dates';
 import { getMyProfile, updateFullName, updateTaxPct, updateRegion, updateTimezone } from '@/data/profile';
 import { asRegion, setShownRegion, type Region } from '@/lib/region';
 import { moreFromRow, MORE_COLUMNS } from '@/lib/dealTerms';
-import { DataError } from '@/data/errors';
+import { isMissingColumn } from '@/data/errors';
 import { listBrands, createBrand, updateBrand, deleteBrand } from '@/data/brands';
 import { listDeals, listWaitingDeals, createDeal, updateDeal, deleteDeal, previewStatus, BARTER_PR, type DealInput } from '@/data/deals';
 import { listPayments, createPayment, setDisputed, setWrittenOff } from '@/data/payments';
@@ -95,7 +95,7 @@ export async function loadAll() {
     fullName: profile?.full_name ?? '',
     taxPct: profile?.tax_set_aside_pct ?? 20,
     email: session.data.session?.user.email ?? '',
-    brands: brands.map(b => ({ id: b.id, name: b.name, phone: b.phone ?? '', email: b.email ?? '', instagram: b.instagram ?? '', state: b.state ?? '' })),
+    brands: brands.map(b => ({ id: b.id, name: b.name, phone: b.phone ?? '', email: b.email ?? '', instagram: b.instagram ?? '', state: b.state ?? '', country: (b as { country?: string | null }).country ?? '' })),
     deals: deals.filter(d => d.id).map(d => ({
       id: d.id!, brandId: d.brand_id, project: d.project_name ?? '', currency: d.currency ?? 'INR', amount: d.offer_amount,
       barter: d.deal_type === BARTER_PR,
@@ -125,7 +125,7 @@ export const actions = {
   moreSkipped: false,
   async saveDeal(x: { id: string | null; brandId: string | null; brandName: string; project: string; currency: string; amount: number | null; dates: UIDates; terms: UITerms; balance?: number; barter?: boolean; wasBarter?: boolean; more?: Record<string, unknown>; product?: UIProduct }) {
     const brandId = x.brandId ?? (await createBrand({ name: x.brandName })).id;
-    const fields: DealInput = { brand_id: brandId, project_name: x.project, offer_amount: x.barter ? null : x.amount, currency: x.barter ? 'INR' : x.currency, ...toDb(x.dates),
+    const fields: DealInput = { brand_id: brandId, project_name: x.project, offer_amount: x.barter ? null : x.amount, currency: x.barter ? (x.currency || 'INR') : x.currency, ...toDb(x.dates),
       usage_rights: x.terms.usage.trim() || null, usage_ends_on: x.terms.usageEnd || null, revisions: x.terms.rev, hook_variants: x.terms.hooks };
     // deal_type is only sent when barter is involved, so paid deals save as before.
     if (x.barter) {
@@ -145,10 +145,9 @@ export const actions = {
     if (more) Object.assign(fields, more);
     actions.moreSkipped = false;
     // If this database doesn't have migration 19 yet, save the deal without the new terms rather than fail.
-    const missingColumn = (e: unknown) => e instanceof DataError && ['PGRST204', '42703'].includes((e.cause as { code?: string })?.code ?? '');
     const without = () => { const f = { ...fields } as Record<string, unknown>; for (const c of MORE_COLUMNS) delete f[c]; actions.moreSkipped = true; return f as DealInput; };
-    if (!x.id) { try { return await createDeal(fields); } catch (e) { if (more && missingColumn(e)) return createDeal(without()); throw e; } }
-    try { await updateDeal(x.id, fields); } catch (e) { if (more && missingColumn(e)) await updateDeal(x.id, without()); else throw e; }
+    if (!x.id) { try { return await createDeal(fields); } catch (e) { if (more && isMissingColumn(e)) return createDeal(without()); throw e; } }
+    try { await updateDeal(x.id, fields); } catch (e) { if (more && isMissingColumn(e)) await updateDeal(x.id, without()); else throw e; }
     if (x.balance && x.balance > 0)
       await createPayment({ deal_id: x.id, currency: x.currency, label: BALANCE_LABEL, amount: x.balance, due_date: null });
     return x.id;
@@ -172,10 +171,10 @@ export const actions = {
   signedUrls,
   signedUrl,
   checkScreenshot,
-  addBrand: async (x: { name: string; phone: string; email: string; instagram: string }) =>
-    (await createBrand({ name: x.name, phone: x.phone || null, email: x.email || null, instagram: x.instagram || null })).id,
+  addBrand: async (x: { name: string; phone: string; email: string; instagram: string; state?: string; country?: string }) =>
+    (await createBrand({ name: x.name, phone: x.phone || null, email: x.email || null, instagram: x.instagram || null, state: x.state || null, country: x.country || null })).id,
   /** Only the fields passed are written (see updateBrand). */
-  editBrand: (id: string, x: { name?: string; phone?: string; email?: string; instagram?: string }) => updateBrand(id, x),
+  editBrand: (id: string, x: { name?: string; phone?: string; email?: string; instagram?: string; state?: string; country?: string }) => updateBrand(id, x),
   deleteBrand,
   setDisputed,
   setWrittenOff,

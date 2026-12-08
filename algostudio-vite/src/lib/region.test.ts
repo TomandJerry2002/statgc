@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { asRegion, dealExtrasFor, guessRegion, isUS, newDealCurrency, REGIONS, setShownRegion, shownTimeZone, switchRegion, tzShort, zoneFor } from '@/lib/region';
+import { asRegion, barterCurrency, brandCountryShown, stateForCountry, dealExtrasFor, guessRegion, isUS, newDealCurrency, REGIONS, setShownRegion, shownTimeZone, switchRegion, tzShort, zoneFor } from '@/lib/region';
 import { hasEnteredExtras, moreFromRow } from '@/lib/dealTerms';
 
 afterEach(() => setShownRegion('IN'));
@@ -122,5 +122,31 @@ describe('which Phase 3 deal fields show (dealExtrasFor)', () => {
     expect(dealExtrasFor({ region: 'IN', dealHasExtras: true })).toMatchObject({ extras: true, paymentTerms: true });
     expect(dealExtrasFor({ region: 'IN', dealHasPo: true }).poNumber).toBe(true);
     expect(hasEnteredExtras({ ...moreFromRow({}), raw: true })).toBe(true);   // raw footage ticked by the user counts
+  });
+});
+
+describe('brand country (Phase 3c)', () => {
+  it('India creator with only Indian brands and the toggle off never sees the field', () => {
+    expect(brandCountryShown({ region: 'IN' })).toBe(false);
+    expect(brandCountryShown({ region: 'IN', brandState: '27', brandCountry: null, showExtraTerms: false })).toBe(false);
+    expect(brandCountryShown({ region: 'IN', brandState: '' })).toBe(false);
+  });
+  it('it shows when relevant: brand outside India, toggle on, a country already set, or a US creator', () => {
+    expect(brandCountryShown({ region: 'IN', brandState: '96' })).toBe(true);
+    expect(brandCountryShown({ region: 'IN', showExtraTerms: true })).toBe(true);
+    expect(brandCountryShown({ region: 'IN', brandCountry: 'US' })).toBe(true);
+    expect(brandCountryShown({ region: 'US' })).toBe(true);
+  });
+  it('an India creator picking a foreign country sets the GST state to Outside India (decision B), once', () => {
+    expect(stateForCountry('IN', 'US', '27')).toBe('96');
+    expect(stateForCountry('IN', 'GB', '')).toBe('96');
+    expect(stateForCountry('IN', 'US', '96')).toBeNull();    // already Outside India
+    expect(stateForCountry('IN', 'IN', '27')).toBeNull();    // India: leave the state alone
+    expect(stateForCountry('IN', '', '27')).toBeNull();
+    expect(stateForCountry('US', 'US', '')).toBeNull();      // US creators have no GST state
+  });
+  it('barter / PR value currency: ₹ for India creators as before, $ for US creators', () => {
+    expect(barterCurrency('IN')).toBe('INR');
+    expect(barterCurrency('US')).toBe('USD');
   });
 });

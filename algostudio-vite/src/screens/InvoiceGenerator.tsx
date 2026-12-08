@@ -15,7 +15,9 @@ import { listBrands } from '@/data/brands';
 import { fieldErrors, billingPatch, brandPatch, readSignature, mergeDetails, pendingLeftovers, applyLeftovers, sendErrors, toggleMethod } from '@/lib/invoiceFields';
 import BrowserCopyNote from '@/components/BrowserCopyNote';
 import { downloadInvoicePdf, pdfName, preloadInvoicePdf } from '@/lib/invoicePdf';
-import { asRegion, isUS, newDealCurrency, setShownRegion, shownRegion, US_PAYOUTS, US_PAYOUT_KEYS, INVOICE_DEFAULTS, usesIndianTax, usPayoutErrors } from '@/lib/region';
+import { asRegion, isUS, newDealCurrency, setShownRegion, shownRegion, US_PAYOUTS, US_PAYOUT_KEYS, INVOICE_DEFAULTS, usesIndianTax, usPayoutErrors, COUNTRIES, brandCountryShown, stateForCountry, LUT_NOTE, extraTermsKey } from '@/lib/region';
+// "Show extra deal terms" (Settings, India creators) is kept in this browser.
+const readExtras = id => { try { return localStorage.getItem(extraTermsKey(id)) === '1'; } catch (_) { return false; } };
 import { usDateLong } from '@/lib/format';
 import { todayIn } from '@/lib/dates';
 
@@ -232,7 +234,8 @@ class Component extends DCLogic {
     const brand = (this._brands || []).find(x => x.id === id);
     const cur = into ? into.to : this.state.to;
     const to = { ...cur, brandId: id, ...(brand && !cur.contact && brand.email ? { contact: brand.email } : {}),
-      ...(b ? { legal: b.legal_name || cur.legal || '', gstin: b.gstin || cur.gstin || '', state: b.state || cur.state || '', address: b.billing_address || cur.address || '' } : {}) };
+      ...(b ? { legal: b.legal_name || cur.legal || '', gstin: b.gstin || cur.gstin || '', state: b.state || cur.state || '', address: b.billing_address || cur.address || '',
+        country: b.country || cur.country || '', countryOrig: b.country || '' } : {}) };
     this._lastBrand = b ? JSON.stringify(brandPatch(to, fieldErrors({ ...(into || this.state), to }))) : '';
     if (into) into.to = to; else this.setState({ to });
   }
@@ -264,6 +267,7 @@ class Component extends DCLogic {
       saveBrandBilling(to.brandId, patch).then(() => { this._lastBrand = json; }, e => { console.error(e); this.note("Couldn't save the brand's billing details."); });
     }, 800);
   }
+  onCountry = e => { const c = e.target.value, st = stateForCountry(shownRegion(), c, this.state.to.state); this.setState(s => ({ to: { ...s.to, country: c, ...(st ? { state: st } : {}) } })); };
   // Only a deal that's agreed, not cancelled and not yet invoiced can be marked.
   canMark = () => { const d = this._deal; return !!(d && !d.invoiced_on && d.terms_agreed_on && !d.cancelled_on); };
   // Opening Gmail isn't sending, so the deal is marked Invoiced only when the creator says they sent it.
@@ -411,6 +415,9 @@ class Component extends DCLogic {
         F('to', 'legal', 'Legal name', 'Registered company name, if different', '1 / -1'),
         ...(tax ? [F('to', 'gstin', 'Brand GSTIN', 'Optional', 'auto', '', { on: this.onGstin('to') }),
         F('to', 'state', 'State', '', 'auto', '', { kind: 'select', options: [...STATES, [OUTSIDE_INDIA, 'Outside India']], ph: 'Select state', err: S.me.gstReg && !S.to.state ? 'Needed to work out GST' : '' })] : []),
+        ...(brandCountryShown({ region: shownRegion(), showExtraTerms: readExtras(this._profileId), brandState: S.to.state, brandCountry: S.to.country })
+          ? [F('to', 'country', 'Country', '', 'auto', '', { kind: 'select', options: COUNTRIES, ph: 'Not set', on: this.onCountry,
+              hint: tax && S.me.gstReg && S.to.country && S.to.country !== 'IN' ? LUT_NOTE : '' })] : []),
         F('to', 'address', 'Billing address', '', '1 / -1')
       ] }
     ];

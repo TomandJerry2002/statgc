@@ -192,6 +192,40 @@ export function dealExtrasFor(x: { region: Region; showExtraTerms?: boolean; bra
   const extras = us || !!x.showExtraTerms || !!x.dealHasExtras;
   return { extras, disclosure: extras, paymentTerms: extras || usBrand, poNumber: us || usBrand || !!x.dealHasPo, usdDefault: us || usBrand, intlReference: usBrand };
 }
+// ---------------------------------------------------------------------
+// Brand country (Phase 3c, migration 19: brands.country). Empty = not set, treated like India.
+// ---------------------------------------------------------------------
+export const COUNTRIES: [string, string][] = [
+  ['IN', 'India'], ['US', 'United States'], ['GB', 'United Kingdom'], ['CA', 'Canada'], ['AU', 'Australia'],
+  ['AE', 'United Arab Emirates'], ['SG', 'Singapore'], ['DE', 'Germany'], ['FR', 'France'], ['NL', 'Netherlands'],
+];
+/** GST "state" code for a brand outside India (migration 15: brands.state). */
+export const OUTSIDE_INDIA_STATE = '96';
+/**
+ * When the brand's Country field shows. US creators: always. India creators: only when it's relevant,
+ * so a creator who only works with Indian brands never sees it: the brand's billing state is
+ * "Outside India", the Settings toggle is on, or a country is already set.
+ */
+export function brandCountryShown(x: { region: Region; showExtraTerms?: boolean; brandState?: string | null; brandCountry?: string | null }): boolean {
+  return x.region === 'US' || !!x.showExtraTerms || x.brandState === OUTSIDE_INDIA_STATE || !!x.brandCountry;
+}
+/**
+ * The GST state to use after an India creator picks a brand country (decision B): a country other than
+ * India makes it "Outside India" (zero-rated export). Returns null when the state should stay as it is.
+ */
+export function stateForCountry(region: Region, country: string | null | undefined, currentState: string | null | undefined): string | null {
+  if (region !== 'IN' || !country || country === 'IN') return null;
+  return currentState === OUTSIDE_INDIA_STATE ? null : OUTSIDE_INDIA_STATE;
+}
+/** Shown to GST-registered India creators billing a brand outside India. A planning hint, not tax advice. */
+export const LUT_NOTE = 'Billing a brand outside India without charging GST (a zero-rated export) generally needs a Letter of Undertaking (LUT) filed for this financial year. Planning hint, not tax advice: confirm with your CA.';
+/** A US brand's new deals start on Net 60 for India creators (decision D). */
+export const US_BRAND_DEFAULT_TERMS = 'net60';
+/** Payment reference label for an India creator's US-brand deals (international transfers). */
+export const PAYMENT_REFERENCE_INTL = { label: 'SWIFT / wire reference', placeholder: 'Reference from the transfer, e.g. MT103 or wire ref', prefix: 'Ref ', none: 'No reference' };
+/** Barter / PR deals: the product's value is in the creator's own currency (₹ in India, as before; $ for US creators). */
+export const barterCurrency = (region: Region) => REGIONS[region].currency;
+
 /** Settings' "Show extra deal terms" toggle is for India creators; it lives in this browser, per account. */
 export const extraTermsKey = (profileId?: string | null) => 'flowgc.extraTerms.' + (profileId || 'demo');
 

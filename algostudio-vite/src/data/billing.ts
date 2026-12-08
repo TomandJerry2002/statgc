@@ -45,14 +45,20 @@ export async function saveBilling(id: string, patch: BillingPatch): Promise<void
   if (error) fail(error);
 }
 
-export async function getBrandBilling(id: string): Promise<BrandBilling | null> {
-  const { data, error } = await supabase().from('brands').select(BRAND.join(', ')).eq('id', id).maybeSingle();
-  if (error) { if (notLive(error)) return null; fail(error); }
-  return data as unknown as BrandBilling | null;
+/** The brand's billing details plus its country (migration 19; null before it is live). */
+export async function getBrandBilling(id: string): Promise<(BrandBilling & { country: string | null }) | null> {
+  const { data, error } = await supabase().from('brands').select(BRAND.join(', ') + ', country').eq('id', id).maybeSingle();
+  if (!error) return data as unknown as (BrandBilling & { country: string | null }) | null;
+  if (!notLive(error)) fail(error);
+  const old = await supabase().from('brands').select(BRAND.join(', ')).eq('id', id).maybeSingle();
+  if (old.error) { if (notLive(old.error)) return null; fail(old.error); }
+  return old.data ? { ...(old.data as unknown as BrandBilling), country: null } : null;
 }
 
-export async function saveBrandBilling(id: string, patch: Partial<BrandBilling>): Promise<void> {
-  const { error } = await supabase().from('brands').update(patch).eq('id', id);
+export async function saveBrandBilling(id: string, patch: Partial<BrandBilling> & { country?: string | null }): Promise<void> {
+  let { error } = await supabase().from('brands').update(patch).eq('id', id);
+  // Before migration 19 there is no country column: save the rest.
+  if (error && 'country' in patch && notLive(error)) { const { country: _c, ...rest } = patch; ({ error } = await supabase().from('brands').update(rest).eq('id', id)); }
   if (error) fail(error);
 }
 

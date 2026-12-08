@@ -12,6 +12,7 @@
 // Barter / PR deals (a product instead of money) are kept apart in `products`,
 // so they never reach the cash totals or the paid / invoiced actions.
 import { loadAll, actions, type UIDates, type UIProduct, type UITerms } from './flowgcLive';
+import { barterCurrency, shownRegion } from '@/lib/region';
 import { createPayment, updatePayment } from '@/data/payments';
 
 export const INVOICE = 'Invoice';
@@ -71,7 +72,7 @@ export const mobileActions = {
 
   /** New or edited Barter / PR deal from the + sheet: no amount, no payment. */
   async saveBarter(x: { id: string | null; brandId: string | null; brand: string; project: string; product: UIProduct; dates: UIDates; terms: UITerms }) {
-    await actions.saveDeal({ id: x.id, brandId: x.brandId, brandName: x.brand, project: x.project, currency: 'INR', amount: null, barter: true, wasBarter: true,
+    await actions.saveDeal({ id: x.id, brandId: x.brandId, brandName: x.brand, project: x.project, currency: barterCurrency(shownRegion()), amount: null, barter: true, wasBarter: true,
       product: x.product, dates: x.dates, terms: x.terms });
   },
 

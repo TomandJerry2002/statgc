@@ -16,7 +16,8 @@ import BrowserCopyNote from '@/components/BrowserCopyNote';
 import { downloadInvoicePdf, pdfName, preloadInvoicePdf } from '@/lib/invoicePdf';
 import { confetti as fireConfetti } from '@/features/confetti';
 import VaultSeal, { vaultText, VAULT_CLOSE_MS } from '@/features/VaultSeal';
-import { isUS, shownRegion, shownTimeZone, setShownRegion, REGIONS, REGION_CHOICES, newDealCurrency, switchRegion, guessRegion, US_PAYOUTS, INVOICE_DEFAULTS, usesIndianTax, usPayoutErrors } from '@/lib/region';
+import { isUS, shownRegion, shownTimeZone, setShownRegion, REGIONS, REGION_CHOICES, newDealCurrency, switchRegion, guessRegion, US_PAYOUTS, INVOICE_DEFAULTS, usesIndianTax, usPayoutErrors, barterCurrency, COUNTRIES, brandCountryShown, stateForCountry, LUT_NOTE, extraTermsKey } from '@/lib/region';
+const readExtras = id => { try { return localStorage.getItem(extraTermsKey(id)) === '1'; } catch (_) { return false; } };
 import { usMoney, usDate, usDateShort, usDateLong } from '@/lib/format';
 import RegionAsk from '@/components/RegionAsk';
 
@@ -363,13 +364,14 @@ class Component extends DCLogic {
   }
   /** Kept products from one brand in one financial year, with the 194R banner. */
   tdsFor(brandName, fy) {
+    if (!usesIndianTax(shownRegion())) return null;   // 194R is Indian
     const S = this.state, b = S.brands[brandName] || {}, list = (S.products || []).map(d => ({ ...d, barter: true }));
     return tdsView(b.id ? productTotal(list, b.id, fy) : 0, brandName, b.state || '', fy, fyStart(this.todayIso()));
   }
   /** Home: kept Barter / PR products in one financial year, with the CSV for the CA (same card as desktop). */
   fyCardVM() {
     const S = this.state, ps = S.products || [];
-    if (!ps.length) return null;
+    if (!ps.length || !usesIndianTax(shownRegion())) return null;
     // Brands are keyed by name on mobile; rows saved before a reload may not have an id yet.
     const brands = Object.entries(S.brands || {}).map(([name, b]) => ({ id: (b && b.id) || name, name, state: (b && b.state) || '' }));
     const deals = ps.map(d => ({ brandId: d.brandId || (S.brands[d.brand] || {}).id || d.brand, barter: true, project: d.project, product: d.product, dates: d.dates }));
@@ -383,7 +385,7 @@ class Component extends DCLogic {
   productVM(d) {
     const P = d.product || { content: true, value: null, kept: true }, st = barterStatus(d.dates || {}, P.content !== false);
     const tone = st === 'cancelled' || st === 'declined' ? 'red' : st === 'posted' || st === 'delivered' || st === 'received' ? 'green' : 'purple';
-    const val = P.value != null ? money(P.value, 'INR') + (P.kept === false ? ' · returned' : '') : 'Value not set';
+    const val = P.value != null ? money(P.value, barterCurrency(shownRegion())) + (P.kept === false ? ' · returned' : '') : 'Value not set';
     return { id: d.id, b: d.brand, p: d.project, amt: P.content !== false ? 'Barter' : 'PR gift', st: statusLabel(st), note: val, bg: TONE[tone][0], fg: TONE[tone][1], ini: (d.brand || '?')[0].toUpperCase(), c: colorOf(d.brand),
       open: () => { if (String(d.id).startsWith('new-')) return; this.setState({ nd: barterDraft(d) }); } };
   }
@@ -395,7 +397,7 @@ class Component extends DCLogic {
     return { n, ds, ini: n[0].toUpperCase(), c: colorOf(n), d: ds.length + (ds.length === 1 ? ' deal' : ' deals'), t: !paid.length ? 'No payments yet' : onTime === paid.length ? 'Always on time' : `${onTime} of ${paid.length} on time`, v: inr ? money(inr, HC) : money(usd, OC) };
   }
   // Mobile state in the shape invoiceFields expects (shared with /invoice).
-  shapeOf(S, I) { return { me: S.me, pay: { ...S.bank, upi: S.vals.upi }, prefix: S.prefix || 'INV', to: I ? { legal: I.legal, address: I.address, gstin: I.gstin, state: I.state } : {} }; }
+  shapeOf(S, I) { return { me: S.me, pay: { ...S.bank, upi: S.vals.upi }, prefix: S.prefix || 'INV', to: I ? { legal: I.legal, address: I.address, gstin: I.gstin, state: I.state, country: I.country, countryOrig: I.countryOrig } : {} }; }
   // What to save to the account. The prefix is only edited on desktop, so mobile never writes it.
   billingOf(S) { const sh = this.shapeOf(S); const p = billingPatch(sh, fieldErrors(sh)); delete p.invoice_prefix; return p; }
   queueBilling() {
@@ -420,7 +422,8 @@ class Component extends DCLogic {
     const br = this.brandOf((name || '').trim()); if (!br || !this._billingLive) return;
     getBrandBilling(br.id).then(b => {
       const I = this.state.inv; if (!b || !I) return;
-      const next = { legal: I.legal || b.legal_name || '', address: I.address || b.billing_address || '', gstin: I.gstin || b.gstin || '', state: I.state || b.state || '' };
+      const next = { legal: I.legal || b.legal_name || '', address: I.address || b.billing_address || '', gstin: I.gstin || b.gstin || '', state: I.state || b.state || '',
+        country: I.country || b.country || '', countryOrig: b.country || '' };
       const sh = this.shapeOf(this.state, next);
       this._lastBrand = br.id + JSON.stringify(brandPatch(sh.to, fieldErrors(sh)));
       this.setInv(next);
@@ -554,7 +557,10 @@ class Component extends DCLogic {
       F('Legal name', I.legal, setI('legal'), { ph: 'Registered company name, if different' }),
       F('Billing address', I.address, setI('address')),
       ...(!tax ? [] : [F('Brand GSTIN', I.gstin, e => { const v = tidy.code(e.target.value).slice(0, 15), st = gstinState(v); this.setInv({ gstin: v, ...(st ? { state: st } : {}) }); }, { ph: 'Optional', err: errs['to.gstin'] || '' }),
-      F('State', I.state, setI('state'), { kind: 'select', options: [...STATES, [OUTSIDE_INDIA, 'Outside India']], ph: 'Select state', err: me.gstReg && !I.state ? 'Needed to work out GST' : '' })])
+      F('State', I.state, setI('state'), { kind: 'select', options: [...STATES, [OUTSIDE_INDIA, 'Outside India']], ph: 'Select state', err: me.gstReg && !I.state ? 'Needed to work out GST' : '' })]),
+      ...(brandCountryShown({ region: shownRegion(), showExtraTerms: readExtras(this.uid), brandState: I.state, brandCountry: I.country })
+        ? [F('Country', I.country || '', e => { const c = e.target.value, st = stateForCountry(shownRegion(), c, I.state); this.setInv({ country: c, ...(st ? { state: st } : {}) }); },
+            { kind: 'select', options: COUNTRIES, ph: 'Not set', hint: tax && me.gstReg && I.country && I.country !== 'IN' ? LUT_NOTE : '' })] : [])
     ];
     const meFields = [
       F('Your address', me.address, setMe('address')),
@@ -621,7 +627,7 @@ class Component extends DCLogic {
       onBrand: e => set({ brand: e.target.value }), onProject: e => set({ project: e.target.value }), onAmount: e => set({ amount: e.target.value.replace(/[^\d]/g, '') }), onDue: e => set({ due: e.target.value }),
       // Deal type: Paid, or Barter / PR (a product instead of money: no amount, due date or stage).
       title: N.id ? 'Edit Barter / PR deal' : 'New deal', showTypes: !N.id, isBarter: !!N.barter,
-      notes: N.barter ? formNotes({ uid: this.uid, dealKey: N.key || 'new', value: pvNum(N.pvalue), kept: N.pkept !== false, gstReg: !!this.state.me.gstReg,
+      notes: N.barter && usesIndianTax(shownRegion()) ? formNotes({ uid: this.uid, dealKey: N.key || 'new', value: pvNum(N.pvalue), kept: N.pkept !== false, gstReg: !!this.state.me.gstReg,
         brandState: (this.state.brands[N.brand.trim()] || {}).state || '', done: id => { dismissTip(this.uid, id); this.forceUpdate(); } }) : [],
       tds: N.barter && this.state.brands[N.brand.trim()] ? this.tdsFor(N.brand.trim(), fyStart(N.dRecv || this.todayIso())) : null,
       // Barter / PR fields, drawn with mField. Content required = barter; otherwise a PR gift.
@@ -629,7 +635,7 @@ class Component extends DCLogic {
         { label: 'What the brand expects', kind: 'seg', value: N.content !== false, options: [[true, 'Content required'], [false, 'PR gift']], pick: v => set({ content: v }),
           hint: N.content !== false ? 'You owe the agreed content for the product.' : 'A free product with nothing owed.' },
         { label: 'What the brand sent', value: N.pdesc, on: e => set({ pdesc: e.target.value }), ph: 'e.g. Wireless headphones' },
-        { label: 'Product value (₹)', value: N.pvalue, on: e => set({ pvalue: e.target.value.replace(/[^\d.,]/g, '') }), im: 'decimal', ph: '0', hint: VALUE_TIP, err: pvBad ? 'Enter the value as a number.' : '' },
+        { label: usesIndianTax(shownRegion()) ? 'Product value (₹)' : 'Product value ($)', value: N.pvalue, on: e => set({ pvalue: e.target.value.replace(/[^\d.,]/g, '') }), im: 'decimal', ph: '0', hint: usesIndianTax(shownRegion()) ? VALUE_TIP : "Use the product's retail value.", err: pvBad ? 'Enter the value as a number.' : '' },
         { label: 'Value basis', kind: 'select', value: N.pbasis, options: VALUE_BASIS, ph: 'Choose', on: e => set({ pbasis: e.target.value }) },
         { label: 'After the shoot', kind: 'seg', value: N.pkept !== false, options: [[true, 'I kept it'], [false, 'Returned it']], pick: v => set({ pkept: v }),
           hint: N.pkept === false ? 'A returned product counts as ₹0 in every product total.' : '' },

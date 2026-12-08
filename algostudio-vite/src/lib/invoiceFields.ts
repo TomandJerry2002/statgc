@@ -37,7 +37,9 @@ export function billingPatch(S: any, errs: Record<string, string>): Record<strin
   return out;
 }
 export const brandPatch = (to: any, errs: Record<string, string>) => ({ legal_name: (to.legal || '').trim() || null, billing_address: (to.address || '').trim() || null,
-  state: to.state || null, ...(errs['to.gstin'] ? {} : { gstin: tidy.code(to.gstin) || null }) });
+  state: to.state || null, ...(errs['to.gstin'] ? {} : { gstin: tidy.code(to.gstin) || null }),
+  // Country (migration 19) only when it changed, so India's brand saves stay exactly as before.
+  ...((to.country || '') !== (to.countryOrig || '') ? { country: to.country || null } : {}) });
 
 // Signature: scaled down to at most 600×200 and saved as PNG (the database allows ~150 KB).
 export const readSignature = (file: File) => new Promise<string>((res, rej) => {

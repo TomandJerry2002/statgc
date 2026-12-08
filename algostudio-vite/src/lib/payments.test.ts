@@ -1,7 +1,7 @@
 // Phase 2: payment methods, references and US payout details.
 import { describe, expect, it } from 'vitest';
 import { abaValid, DEFAULT_PAYMENT_METHOD, INVOICE_DEFAULTS, PAYMENT_METHODS, PAYMENT_REFERENCE, setShownRegion, US_PAYOUT_KEYS, US_PAYOUTS, usesIndianTax, usPayoutErrors } from '@/lib/region';
-import { billingPatch, DETAIL_FIELDS, fieldErrors, mergeDetails, sendErrors, toggleMethod } from '@/lib/invoiceFields';
+import { billingPatch, brandPatch, DETAIL_FIELDS, fieldErrors, mergeDetails, sendErrors, toggleMethod } from '@/lib/invoiceFields';
 
 describe('recording a payment', () => {
   it("India's methods, default and UTR label are exactly as before regions", () => {
@@ -105,5 +105,18 @@ describe('switching region hides fields but keeps what was saved', () => {
     expect(IN_KEYS.filter(k => picked.includes(k))).toEqual(['bank', 'upi', 'paypal']);   // what India shows again
     expect(US_KEYS.filter(k => picked.includes(k))).toEqual(['ach', 'zelle', 'paypal']);  // what US shows
     expect(toggleMethod(picked, 'ach', US_KEYS)).not.toContain('ach');                    // turning one off still works
+  });
+});
+
+describe('brand billing save (invoice Bill-to) and brand country', () => {
+  const india = { legal: 'Leafline Naturals Private Limited', address: 'Sector 44, Gurugram', gstin: '06AAACL1234M1Z2', state: '06' };
+  it("an Indian brand's save sends exactly the fields it always did (no country key)", () => {
+    expect(Object.keys(brandPatch(india, {})).sort()).toEqual(['billing_address', 'gstin', 'legal_name', 'state']);
+    expect(Object.keys(brandPatch({ ...india, country: '', countryOrig: '' }, {})).sort()).toEqual(['billing_address', 'gstin', 'legal_name', 'state']);
+  });
+  it('country is sent only when it changed', () => {
+    expect(brandPatch({ ...india, state: '96', country: 'US', countryOrig: '' }, {})).toMatchObject({ country: 'US', state: '96' });
+    expect('country' in brandPatch({ ...india, country: 'US', countryOrig: 'US' }, {})).toBe(false);
+    expect(brandPatch({ ...india, country: '', countryOrig: 'US' }, {})).toMatchObject({ country: null });
   });
 });
