@@ -14,6 +14,20 @@ Each item says who does it. Paths are as of 8 December 2026.
    save it in your password manager. Then in Git Bash:
    `cd /c/Users/Jerry/Downloads/WEBSITES/STATGC/backups/dbtool && read -s -p "Production DB password: " SUPABASE_DB_PASSWORD && export SUPABASE_DB_PASSWORD && echo && node trial.js tests --production`
    Expect `TARGET: PRODUCTION …` first and `ALL TESTS PASSED`.
+   Note: the 16:32 reset on 8 Dec was probably done on **staging** by mistake, so production's password is still the one that failed.
+
+   **Migrations 19 and 20 to production (Jerry decides on 9 Dec).** Already on staging with T01–T43 passing.
+   Production pre-check on 8 Dec (`supabase/checks/precheck_migrations_19_20.sql`, read-only, counts only): all clean.
+   0 barter / PR deals (so 0 with a cash amount), 0 deals of unknown type, the old barter rule exists, none of the
+   new columns, constraint names, US counter table or `_cy` functions exist yet, and `deals_with_status` has its
+   36 columns in the expected order.
+   - **Option A: full trial.** Fix the password (above), then `node trial.js trial --production` (rolled back; its
+     existing-rows check compares every real deal, brand and post), then backup, dry run, push, `node trial.js tests --production`.
+   - **Option B: as for migration 18.** Re-run the pre-check in the SQL editor, then `bash backup.sh`,
+     `npx supabase db push --remote --dry-run` (must list only `20261208000300` and `20261208000400`),
+     `npx supabase db push --remote --yes`, then read-only SQL checks (new columns present, view select-only,
+     no TRUNCATE / REFERENCES / TRIGGER for anon / authenticated, `invoice_counters_cy` exists, India's
+     `format_invoice_number('INV', 2026, 1)` still returns `INV/26-27/001`). Neither backup nor push needs the DB password.
 4. **Jerry: Google Analytics 4.**
    - Admin → Data collection and modification → Data streams → web stream (G-CJBYCEDPSD) → Enhanced measurement (gear):
      turn off **Outbound clicks** and **Site search** → Save.
