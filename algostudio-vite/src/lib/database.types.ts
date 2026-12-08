@@ -68,6 +68,18 @@ export type Database = {
       }
       deals: {
         Row: {
+          agency_commission_pct: number | null
+          disclosure_default: boolean
+          exclusivity_category: string | null
+          exclusivity_ends_on: string | null
+          gifted_value: number | null
+          kill_fee: number | null
+          payment_terms: string | null
+          po_number: string | null
+          raw_footage_fee: number | null
+          raw_footage_included: boolean
+          usage_starts_on: string | null
+          usage_type: string | null
           brand_id: string
           cancelled_on: string | null
           content_required: boolean
@@ -100,6 +112,18 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          agency_commission_pct?: number | null
+          disclosure_default?: boolean
+          exclusivity_category?: string | null
+          exclusivity_ends_on?: string | null
+          gifted_value?: number | null
+          kill_fee?: number | null
+          payment_terms?: string | null
+          po_number?: string | null
+          raw_footage_fee?: number | null
+          raw_footage_included?: boolean
+          usage_starts_on?: string | null
+          usage_type?: string | null
           brand_id: string
           cancelled_on?: string | null
           content_required?: boolean
@@ -131,6 +155,18 @@ export type Database = {
           value_basis?: string | null
         }
         Update: {
+          agency_commission_pct?: number | null
+          disclosure_default?: boolean
+          exclusivity_category?: string | null
+          exclusivity_ends_on?: string | null
+          gifted_value?: number | null
+          kill_fee?: number | null
+          payment_terms?: string | null
+          po_number?: string | null
+          raw_footage_fee?: number | null
+          raw_footage_included?: boolean
+          usage_starts_on?: string | null
+          usage_type?: string | null
           brand_id?: string
           cancelled_on?: string | null
           content_required?: boolean
@@ -490,6 +526,18 @@ export type Database = {
     Views: {
       deals_with_status: {
         Row: {
+          agency_commission_pct: number | null
+          disclosure_default: boolean | null
+          exclusivity_category: string | null
+          exclusivity_ends_on: string | null
+          gifted_value: number | null
+          kill_fee: number | null
+          payment_terms: string | null
+          po_number: string | null
+          raw_footage_fee: number | null
+          raw_footage_included: boolean | null
+          usage_starts_on: string | null
+          usage_type: string | null
           blocker: string | null
           brand_id: string | null
           brand_name: string | null

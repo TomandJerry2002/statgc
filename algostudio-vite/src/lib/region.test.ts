@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { asRegion, guessRegion, isUS, newDealCurrency, REGIONS, setShownRegion, shownTimeZone, switchRegion, tzShort, zoneFor } from '@/lib/region';
+import { asRegion, dealExtrasFor, guessRegion, isUS, newDealCurrency, REGIONS, setShownRegion, shownTimeZone, switchRegion, tzShort, zoneFor } from '@/lib/region';
+import { hasEnteredExtras, moreFromRow } from '@/lib/dealTerms';
 
 afterEach(() => setShownRegion('IN'));
 
@@ -85,5 +86,41 @@ describe('shown region', () => {
     expect(shownTimeZone()).toBe('America/Los_Angeles');
     setShownRegion('US');
     expect(shownTimeZone()).toBe('America/New_York');
+  });
+});
+
+describe('which Phase 3 deal fields show (dealExtrasFor)', () => {
+  const NONE = { extras: false, disclosure: false, paymentTerms: false, poNumber: false, usdDefault: false, intlReference: false };
+
+  it("India creator, toggle off, India brand: nothing new, today's form exactly", () => {
+    expect(dealExtrasFor({ region: 'IN' })).toEqual(NONE);
+    expect(dealExtrasFor({ region: 'IN', showExtraTerms: false, brandCountry: 'IN', dealHasExtras: false })).toEqual(NONE);
+    expect(dealExtrasFor({ region: 'IN', brandCountry: null })).toEqual(NONE);
+  });
+  it('a brand-new India deal with only database defaults counts as "no extras", so the form stays as today', () => {
+    // What migration 19 gives every new deal: disclosure_default true, raw_footage_included false, the rest empty.
+    const fresh = moreFromRow({ disclosure_default: true, raw_footage_included: false, payment_terms: null, kill_fee: null });
+    expect(hasEnteredExtras(fresh)).toBe(false);
+    expect(dealExtrasFor({ region: 'IN', showExtraTerms: false, dealHasExtras: hasEnteredExtras(fresh), dealHasPo: !!fresh.po })).toEqual(NONE);
+    // An older deal (disclosure_default false) is the same.
+    expect(hasEnteredExtras(moreFromRow({ disclosure_default: false }))).toBe(false);
+  });
+  it('US creator: everything', () => {
+    expect(dealExtrasFor({ region: 'US' })).toEqual({ extras: true, disclosure: true, paymentTerms: true, poNumber: true, usdDefault: true, intlReference: false });
+  });
+  it('India creator with a US brand: only the US touches for that brand, toggle off', () => {
+    expect(dealExtrasFor({ region: 'IN', brandCountry: 'US' }))
+      .toEqual({ ...NONE, paymentTerms: true, poNumber: true, usdDefault: true, intlReference: true });
+  });
+  it('India creator with the toggle on: the extras and payment terms, but no PO or USD', () => {
+    expect(dealExtrasFor({ region: 'IN', showExtraTerms: true })).toEqual({ ...NONE, extras: true, disclosure: true, paymentTerms: true });
+    expect(dealExtrasFor({ region: 'IN', showExtraTerms: true, brandCountry: 'US' })).toEqual({ extras: true, disclosure: true, paymentTerms: true, poNumber: true, usdDefault: true, intlReference: true });
+  });
+  it('a deal that already has entered extras (or a PO) shows them even with the toggle off', () => {
+    const entered = { ...moreFromRow({}), commission: '20' };
+    expect(hasEnteredExtras(entered)).toBe(true);
+    expect(dealExtrasFor({ region: 'IN', dealHasExtras: true })).toMatchObject({ extras: true, paymentTerms: true });
+    expect(dealExtrasFor({ region: 'IN', dealHasPo: true }).poNumber).toBe(true);
+    expect(hasEnteredExtras({ ...moreFromRow({}), raw: true })).toBe(true);   // raw footage ticked by the user counts
   });
 });

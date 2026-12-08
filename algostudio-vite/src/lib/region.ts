@@ -156,6 +156,46 @@ export function usPayoutErrors(pay: Record<string, string | undefined>): Record<
 }
 
 // ---------------------------------------------------------------------
+// Deal terms (Phase 3, migration 19). All optional.
+// ---------------------------------------------------------------------
+export const PAYMENT_TERMS: [string, string][] = [
+  ['receipt', 'Due on receipt'], ['net15', 'Net 15'], ['net30', 'Net 30'], ['net45', 'Net 45'], ['net60', 'Net 60'],
+];
+/** Payment terms a new deal starts with (decision D). India: none, as before. US brands of India creators: Net 60 (Phase 3c). */
+export const DEFAULT_PAYMENT_TERMS: Record<Region, string> = { IN: '', US: 'net30' };
+export const USAGE_TYPES: [string, string][] = [
+  ['organic', 'Organic (their own posts)'], ['paid', 'Paid ads'], ['whitelisting', 'Whitelisting (ads from your handle)'], ['spark', 'Spark Ads (TikTok)'],
+];
+/**
+ * Which Phase 3 deal fields to show. India creators see today's app unless they turn on
+ * "Show extra deal terms" in Settings (kept in this browser). US creators see everything.
+ * An India creator's US brand gets the US touches for that brand only: PO number, payment
+ * terms incl. Net 45/60, USD for new deals, and an international payment-reference label.
+ * A deal that already has extras someone entered always shows them, so stored data is never
+ * hidden (pass hasEnteredExtras() from lib/dealTerms.ts, which ignores database defaults).
+ */
+export type DealExtras = {
+  /** Usage type and start, exclusivity, kill fee, raw footage, gifted value, commission. */
+  extras: boolean;
+  /** "Disclosure on new posts" on deals and "Disclosure required" on planned posts. */
+  disclosure: boolean;
+  /** The payment-terms field and the Net 45 / Net 60 choices (invoices, Settings). */
+  paymentTerms: boolean;
+  poNumber: boolean;
+  /** New deals start in USD. */
+  usdDefault: boolean;
+  /** "SWIFT / wire reference" instead of "UTR" for this brand's payments. */
+  intlReference: boolean;
+};
+export function dealExtrasFor(x: { region: Region; showExtraTerms?: boolean; brandCountry?: string | null; dealHasExtras?: boolean; dealHasPo?: boolean }): DealExtras {
+  const us = x.region === 'US', usBrand = !us && x.brandCountry === 'US';
+  const extras = us || !!x.showExtraTerms || !!x.dealHasExtras;
+  return { extras, disclosure: extras, paymentTerms: extras || usBrand, poNumber: us || usBrand || !!x.dealHasPo, usdDefault: us || usBrand, intlReference: usBrand };
+}
+/** Settings' "Show extra deal terms" toggle is for India creators; it lives in this browser, per account. */
+export const extraTermsKey = (profileId?: string | null) => 'flowgc.extraTerms.' + (profileId || 'demo');
+
+// ---------------------------------------------------------------------
 // Region the screens are showing. Set once the profile loads (and when
 // Settings changes it); the formatters in format.ts read it. Demo and
 // logged-out pages never set it, so they stay India.

@@ -6,6 +6,8 @@ import { supabase } from '@/lib/supabase';
 import { todayIn } from '@/lib/dates';
 import { getMyProfile, updateFullName, updateTaxPct, updateRegion, updateTimezone } from '@/data/profile';
 import { asRegion, setShownRegion, type Region } from '@/lib/region';
+import { moreFromRow, MORE_COLUMNS } from '@/lib/dealTerms';
+import { DataError } from '@/data/errors';
 import { listBrands, createBrand, updateBrand, deleteBrand } from '@/data/brands';
 import { listDeals, listWaitingDeals, createDeal, updateDeal, deleteDeal, previewStatus, BARTER_PR, type DealInput } from '@/data/deals';
 import { listPayments, createPayment, setDisputed, setWrittenOff } from '@/data/payments';
@@ -100,6 +102,8 @@ export async function loadAll() {
       product: { content: d.content_required ?? true, desc: d.product_description ?? '', value: d.product_value, basis: d.value_basis ?? '', kept: d.product_kept ?? true, link: d.evidence_link ?? '' } as UIProduct,
       dates: { offerSent: d.offer_sent_on ?? '', reminded: d.offer_reminded_on ?? '', agreed: d.terms_agreed_on ?? '', delivered: d.delivered_on ?? '', invoiced: d.invoiced_on ?? '', declined: d.declined_on ?? '', cancelled: d.cancelled_on ?? '', shipped: d.shipped_on ?? '', received: d.received_on ?? '' },
       usage: d.usage_rights ?? '', usageEnd: d.usage_ends_on ?? '', rev: d.revisions ?? 2, hooks: d.hook_variants ?? 1,
+      // Optional terms (migration 19). Before it is live the columns are missing and read as not set.
+      more: moreFromRow(d as unknown as Record<string, unknown>),
       payments: paymentsBy[d.id!] ?? [],
       srv: { status: d.status, nextAction: d.next_action, paymentCount: d.payment_count ?? 0, openPaymentCount: d.open_payment_count ?? 0 },
     })),
@@ -117,7 +121,9 @@ export const actions = {
    * balance: when an edit raises the price of a deal that already has payments,
    * the extra amount is added as its own payment so it shows as owed everywhere.
    */
-  async saveDeal(x: { id: string | null; brandId: string | null; brandName: string; project: string; currency: string; amount: number | null; dates: UIDates; terms: UITerms; balance?: number; barter?: boolean; wasBarter?: boolean; product?: UIProduct }) {
+  /** True when the last saveDeal had to leave the optional terms out (migration 19 isn't on this database yet). */
+  moreSkipped: false,
+  async saveDeal(x: { id: string | null; brandId: string | null; brandName: string; project: string; currency: string; amount: number | null; dates: UIDates; terms: UITerms; balance?: number; barter?: boolean; wasBarter?: boolean; more?: Record<string, unknown>; product?: UIProduct }) {
     const brandId = x.brandId ?? (await createBrand({ name: x.brandName })).id;
     const fields: DealInput = { brand_id: brandId, project_name: x.project, offer_amount: x.barter ? null : x.amount, currency: x.barter ? 'INR' : x.currency, ...toDb(x.dates),
       usage_rights: x.terms.usage.trim() || null, usage_ends_on: x.terms.usageEnd || null, revisions: x.terms.rev, hook_variants: x.terms.hooks };
@@ -134,8 +140,15 @@ export const actions = {
       // Back to a paid deal: clear the product fields so no stale value counts anywhere.
       Object.assign(fields, { deal_type: 'paid', content_required: true, product_description: null, product_value: null, value_basis: null, product_kept: true, evidence_link: null, shipped_on: null, received_on: null });
     }
-    if (!x.id) return createDeal(fields);
-    await updateDeal(x.id, fields);
+    // Optional terms: only the changed columns (lib/dealTerms.ts morePatch).
+    const more = x.more && Object.keys(x.more).length ? x.more : null;
+    if (more) Object.assign(fields, more);
+    actions.moreSkipped = false;
+    // If this database doesn't have migration 19 yet, save the deal without the new terms rather than fail.
+    const missingColumn = (e: unknown) => e instanceof DataError && ['PGRST204', '42703'].includes((e.cause as { code?: string })?.code ?? '');
+    const without = () => { const f = { ...fields } as Record<string, unknown>; for (const c of MORE_COLUMNS) delete f[c]; actions.moreSkipped = true; return f as DealInput; };
+    if (!x.id) { try { return await createDeal(fields); } catch (e) { if (more && missingColumn(e)) return createDeal(without()); throw e; } }
+    try { await updateDeal(x.id, fields); } catch (e) { if (more && missingColumn(e)) await updateDeal(x.id, without()); else throw e; }
     if (x.balance && x.balance > 0)
       await createPayment({ deal_id: x.id, currency: x.currency, label: BALANCE_LABEL, amount: x.balance, due_date: null });
     return x.id;
