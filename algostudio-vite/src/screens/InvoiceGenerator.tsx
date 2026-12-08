@@ -14,6 +14,9 @@ import { getBilling, saveBilling, getBrandBilling, saveBrandBilling, peekInvoice
 import { listBrands } from '@/data/brands';
 import { fieldErrors, billingPatch, brandPatch, readSignature } from '@/lib/invoiceFields';
 import { downloadInvoicePdf, pdfName, preloadInvoicePdf } from '@/lib/invoicePdf';
+import { asRegion, isUS, newDealCurrency, setShownRegion, shownRegion } from '@/lib/region';
+import { usDateLong } from '@/lib/format';
+import { todayIn } from '@/lib/dates';
 
 
 const CSS = `
@@ -54,7 +57,8 @@ const LOC = { INR: 'en-IN', USD: 'en-US', EUR: 'en-IE', GBP: 'en-GB' };
 const RATE = { INR: 1, USD: 1 / 84, EUR: 1 / 91, GBP: 1 / 107 };
 const PRESETS = [['UGC video (30–60s)', 15000], ['Instagram Reel', 20000], ['Photo set (5 images)', 8000], ['Usage rights (30 days)', 10000], ['Raw footage', 5000], ['Rush delivery (48h)', 4000]];
 const fmt = (c, n) => new Intl.NumberFormat(LOC[c], { style: 'currency', currency: c, minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }).format(n || 0);
-const fd = s => { if (!s) return '—'; const [y, m, d] = s.split('-'); return `${+d} ${MON[+m - 1]} ${y}`; };
+// Invoice and PDF dates: "7 Dec 2026" in India (unchanged), "Dec 7, 2026" for US creators (lib/region.ts).
+const fd = s => { if (!s) return '—'; if (isUS()) return usDateLong(s); const [y, m, d] = s.split('-'); return `${+d} ${MON[+m - 1]} ${y}`; };
 // A cleared or half-typed date gives '' instead of throwing.
 const add = (s, n) => { const t = Date.parse(s); return isNaN(t) ? '' : new Date(t + n * 864e5).toISOString().slice(0, 10); };
 let uid = 10;
@@ -76,7 +80,7 @@ const BLANK = {
   ...DEF,
   me: { name: '', email: '', phone: '', address: '', state: '', pan: '', gstReg: false, gstin: '', sac: '', sig: '' },
   to: { name: '', legal: '', contact: '', address: '', gstin: '', state: '', brandId: null },
-  num: 'INV-001', prefix: 'INV', numClaimed: false, issue: new Date().toLocaleDateString('en-CA'),
+  num: 'INV-001', prefix: 'INV', numClaimed: false, issue: todayIn(),
   items: [{ id: 1, desc: '', qty: 1, rate: 0 }], disc: 0, dep: 0,
   pay: { name: '', bank: '', acct: '', ifsc: '', swift: '', upi: '', paypal: '', stripe: '', wise: '' }
 };
@@ -172,6 +176,9 @@ class Component extends DCLogic {
       ]);
       this._deal = x && x.deal;
       this._profileId = p && p.id;
+      // Dates follow the creator's region; "today" is today in their time zone.
+      this._tz = p && p.timezone;
+      setShownRegion(asRegion(p && p.region), this._tz);
       // Null until migration 15 is live: then everything stays in the browser, as before.
       this._billingLive = !!billing;
       this._brands = brands;
@@ -179,7 +186,7 @@ class Component extends DCLogic {
       let start;
       if (saved) start = { ...saved, ...shared };
       else {
-        start = { ...BLANK, ...shared, num: sender && sender.num ? nextNum(sender.num) : BLANK.num };
+        start = { ...BLANK, ...shared, num: sender && sender.num ? nextNum(sender.num) : BLANK.num, issue: todayIn(this._tz), cur: newDealCurrency(shownRegion()) };
         if (!shared.me) {
           const name = (p && p.full_name) || '';
           Object.assign(start, { me: { ...BLANK.me, name, email: user.email || '' }, pay: { ...BLANK.pay, name } });
@@ -255,7 +262,7 @@ class Component extends DCLogic {
     this.setState({ askSent: false });
     if (!this.canMark()) return;
     const d = this._deal;
-    d.invoiced_on = new Date().toLocaleDateString('en-CA');
+    d.invoiced_on = todayIn(this._tz);
     updateDeal(this._dealId, { invoiced_on: d.invoiced_on }).then(() => this.note('Deal marked as invoiced'),
       e => { console.error(e); d.invoiced_on = null; this.note("Couldn't mark the deal as invoiced. Set the Invoiced date on the deal."); });
   };

@@ -328,6 +328,8 @@ export type Database = {
           payout_ifsc: string | null
           payout_swift: string | null
           payout_upi: string | null
+          region: string
+          region_confirmed: boolean
           sac_code: string | null
           signature_png: string | null
           state: string | null
@@ -351,6 +353,8 @@ export type Database = {
           payout_ifsc?: string | null
           payout_swift?: string | null
           payout_upi?: string | null
+          region?: string
+          region_confirmed?: boolean
           sac_code?: string | null
           signature_png?: string | null
           state?: string | null
@@ -373,6 +377,8 @@ export type Database = {
           payout_ifsc?: string | null
           payout_swift?: string | null
           payout_upi?: string | null
+          region?: string
+          region_confirmed?: boolean
           sac_code?: string | null
           signature_png?: string | null
           state?: string | null

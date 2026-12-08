@@ -4,7 +4,8 @@
 // as returned; the screen never recomputes them.
 import { supabase } from '@/lib/supabase';
 import { todayIn } from '@/lib/dates';
-import { getMyProfile, updateFullName, updateTaxPct } from '@/data/profile';
+import { getMyProfile, updateFullName, updateTaxPct, updateRegion, updateTimezone } from '@/data/profile';
+import { asRegion, setShownRegion, type Region } from '@/lib/region';
 import { listBrands, createBrand, updateBrand, deleteBrand } from '@/data/brands';
 import { listDeals, listWaitingDeals, createDeal, updateDeal, deleteDeal, previewStatus, BARTER_PR, type DealInput } from '@/data/deals';
 import { listPayments, createPayment, setDisputed, setWrittenOff } from '@/data/payments';
@@ -54,6 +55,9 @@ const toDb = (t: UIDates) => ({
 export async function loadAll() {
   const [profile, session] = await Promise.all([getMyProfile(), supabase().auth.getSession()]);
   const today = todayIn(profile?.timezone);
+  // Formatters (lib/format.ts) follow the creator's region from here on.
+  const region = asRegion(profile?.region);
+  setShownRegion(region, profile?.timezone);
   const [brands, deals, waiting, payments, receipts, money, insights, posts] = await Promise.all([
     listBrands(), listDeals(), listWaitingDeals(), listPayments(), listReceipts(), moneySummary(today),
     // Insights are optional: if they fail (already logged), hide the box instead of failing the app.
@@ -81,6 +85,9 @@ export async function loadAll() {
   return {
     today,
     timezone: profile?.timezone ?? null,
+    region,
+    /** false only for new accounts that haven't answered "Where are you based?". */
+    regionConfirmed: profile?.region_confirmed ?? true,
     profileId: profile?.id ?? null,
     gstReg: !!profile?.gst_registered,
     fullName: profile?.full_name ?? '',
@@ -163,6 +170,11 @@ export const actions = {
     previewStatus(toDb(dates), paymentCount, openPaymentCount, receivedPaymentCount),
   saveName: (profileId: string, name: string) => updateFullName(profileId, name),
   saveTaxPct: (profileId: string, pct: number) => updateTaxPct(profileId, pct),
+  /** Region + time zone. Changes defaults for new deals only; saved deals are not touched. */
+  saveRegion: (profileId: string, region: Region, timezone: string) =>
+    updateRegion(profileId, region, timezone).then(() => setShownRegion(region, timezone)),
+  saveTimezone: (profileId: string, region: Region, timezone: string) =>
+    updateTimezone(profileId, timezone).then(() => setShownRegion(region, timezone)),
   /** Creates the post when id is null. Returns its id. */
   async savePost(id: string | null, x: Omit<UIPost, 'id' | 'postedAt' | 'url'>) {
     if (!id) return createPost(postToDb(x));

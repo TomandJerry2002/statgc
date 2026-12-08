@@ -6,6 +6,8 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { UIPost } from './flowgcLive';
+import { isUS } from '@/lib/region';
+import { usMoney, usDateShort } from '@/lib/format';
 
 export type CalDeal = {
   id: string; brand: string; project: string;
@@ -36,11 +38,16 @@ const pd = (s: string) => { const [a, b, c] = s.split('-').map(Number); return n
 const addD = (s: string, n: number) => { const d = pd(s); d.setDate(d.getDate() + n); return ymd(d); };
 const fTime = (t: string) => { if (!t) return ''; const [h0, m] = t.split(':').map(Number); const h = h0 % 12 || 12; return `${h}:${pad(m)} ${h0 >= 12 ? 'PM' : 'AM'}`; };
 const fTimeShort = (t: string) => fTime(t).replace(':00', '');
-const fShort = (s: string) => pd(s).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-const fDay = (s: string) => pd(s).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
-const fLong = (s: string) => pd(s).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+// Dates are read as UTC midnight and formatted in UTC, so the day never shifts with the browser's zone.
+// India keeps en-GB ("7 Dec"); US creators get en-US ("Mon, Dec 7", 12/07 in compact spots).
+const utc = (s: string) => { const [a, b, c] = s.split('-').map(Number); return new Date(Date.UTC(a, b - 1, c)); };
+const dLoc = () => (isUS() ? 'en-US' : 'en-GB');
+const fShort = (s: string) => (isUS() ? usDateShort(s) : utc(s).toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short' }));
+const fDay = (s: string) => utc(s).toLocaleDateString(dLoc(), { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' });
+const fLong = (s: string) => utc(s).toLocaleDateString(dLoc(), { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' });
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const money = (n: number, cur: string) => {
+  if (isUS()) return usMoney(n, cur);
   try { return new Intl.NumberFormat('en-IN', { style: 'currency', currency: cur, maximumFractionDigits: 0 }).format(n); }
   catch { return `${cur} ${Math.round(n).toLocaleString('en-IN')}`; }
 };
@@ -54,7 +61,7 @@ const moneyByCur = (xs: { amount: number; currency: string }[]) => {
 function nowTime(timeZone?: string | null) {
   const f = (tz?: string) => new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date());
   if (timeZone) { try { return f(timeZone); } catch { /* unknown zone: use the browser's */ } }
-  return f();
+  return f(Intl.DateTimeFormat().resolvedOptions().timeZone);
 }
 
 const STAGES = ['Agreed', 'Delivered', 'Invoiced', 'Paid'] as const;
@@ -182,7 +189,7 @@ export default function DealsCalendar(props: CalendarProps) {
   );
 
   // ---------- 2. Calendar ----------
-  const monthName = month.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+  const monthName = utc(ymd(month)).toLocaleDateString(dLoc(), { timeZone: 'UTC', month: 'long', year: 'numeric' });
   const monthDays = () => { const n = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate(); return Array.from({ length: n }, (_, i) => ymd(new Date(month.getFullYear(), month.getMonth(), i + 1))); };
   const chip = (it: Item, k: number) => {
     if (it.type === 'post') {

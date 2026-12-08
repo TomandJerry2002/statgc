@@ -55,7 +55,7 @@ export async function loadMobile() {
   const deals = open.filter(d => !d.barter).map(d => toMobile(d, names[d.brandId] ?? 'Brand'));
   const products: MProduct[] = open.filter(d => d.barter).map(d => ({ id: d.id, brandId: d.brandId, brand: names[d.brandId] ?? 'Brand', project: d.project,
     product: d.product, dates: d.dates, terms: { usage: d.usage, usageEnd: d.usageEnd, rev: d.rev, hooks: d.hooks } }));
-  return { today: all.today, profileId: all.profileId, name: all.fullName || all.email.split('@')[0] || '', email: all.email, deals, products, brands };
+  return { today: all.today, region: all.region, regionConfirmed: all.regionConfirmed, timezone: all.timezone, profileId: all.profileId, name: all.fullName || all.email.split('@')[0] || '', email: all.email, deals, products, brands };
 }
 
 export const mobileActions = {
@@ -128,4 +128,5 @@ export const mobileActions = {
 
   setBrandEmail: (brandId: string, email: string) => actions.editBrand(brandId, { email }),
   saveName: actions.saveName,
+  saveRegion: actions.saveRegion,
 };
