@@ -11,12 +11,12 @@ import { userMessage } from '@/data/errors';
 import { invoiceSubject, invoiceBody, gmailHref, mailtoHref, copyText } from '@/lib/invoiceEmail';
 import { STATES, OUTSIDE_INDIA, tidy, gstinState, stateName, taxMode, invoiceTotals, taxNote, amountInWords } from '@/lib/gst';
 import { getBilling, saveBilling, getBrandBilling, saveBrandBilling, peekInvoiceNumber, claimInvoiceNumber } from '@/data/billing';
-import { fieldErrors, billingPatch, brandPatch, mergeDetails, pendingLeftovers, applyLeftovers } from '@/lib/invoiceFields';
+import { fieldErrors, billingPatch, brandPatch, mergeDetails, pendingLeftovers, applyLeftovers, sendErrors } from '@/lib/invoiceFields';
 import BrowserCopyNote from '@/components/BrowserCopyNote';
 import { downloadInvoicePdf, pdfName, preloadInvoicePdf } from '@/lib/invoicePdf';
 import { confetti as fireConfetti } from '@/features/confetti';
 import VaultSeal, { vaultText, VAULT_CLOSE_MS } from '@/features/VaultSeal';
-import { isUS, shownRegion, shownTimeZone, setShownRegion, REGIONS, REGION_CHOICES, newDealCurrency, switchRegion, guessRegion } from '@/lib/region';
+import { isUS, shownRegion, shownTimeZone, setShownRegion, REGIONS, REGION_CHOICES, newDealCurrency, switchRegion, guessRegion, US_PAYOUTS, INVOICE_DEFAULTS, usesIndianTax, usPayoutErrors } from '@/lib/region';
 import { usMoney, usDate, usDateShort, usDateLong } from '@/lib/format';
 import RegionAsk from '@/components/RegionAsk';
 
@@ -245,7 +245,7 @@ class Component extends DCLogic {
       if (d > pd) { for (let i = 0; i < d - pd; i++) history.pushState({ sg: 1 }, ''); }
       else if (d < pd) { const n = this.fromPop ? pd - d - 1 : pd - d; this.fromPop = false; if (n > 0) { this.skip += n; history.go(-n); } }
     } catch (e) {}
-    const S = this.state; if (this.props.live) { try { if (S.loaded && this.uid) localStorage.setItem(LS + '.' + this.uid, JSON.stringify({ on: S.on, vals: S.vals, invNo: S.invNo, tpls: S.tpls, me: S.me, bank: S.bank, browserOnly: S.browserOnly || null })); } catch (e) {} return; } try { localStorage.setItem(LS, JSON.stringify({ deals: S.deals, brands: S.brands, name: S.name, on: S.on, vals: S.vals, invNo: S.invNo, tpls: S.tpls, me: S.me, bank: S.bank, signedIn: S.auth === 'app' })); } catch (e) {} }
+    const S = this.state; if (this.props.live) { try { if (S.loaded && this.uid) localStorage.setItem(LS + '.' + this.uid, JSON.stringify({ on: S.on, vals: S.vals, invNo: S.invNo, tpls: S.tpls, me: S.me, bank: S.bank, usPay: S.usPay || {}, browserOnly: S.browserOnly || null })); } catch (e) {} return; } try { localStorage.setItem(LS, JSON.stringify({ deals: S.deals, brands: S.brands, name: S.name, on: S.on, vals: S.vals, invNo: S.invNo, tpls: S.tpls, me: S.me, bank: S.bank, signedIn: S.auth === 'app' })); } catch (e) {} }
   startTimer() { clearInterval(this.ct); this.setState({ timer: 30 }); this.ct = setInterval(() => this.setState(s => { if (s.timer <= 1) clearInterval(this.ct); return { timer: Math.max(0, s.timer - 1) }; }), 1000); }
   authVM() {
     const S = this.state, digits = S.phone.replace(/\D/g, ''), ok = digits.length === 10, pe = S.pErr && !ok;
@@ -296,7 +296,7 @@ class Component extends DCLogic {
       let st = null; try { st = JSON.parse(localStorage.getItem(LS + '.' + x.profileId) || 'null'); } catch (e) {}
       if (!this.state.loaded) this._fromBrowser = !!(st && (st.me || st.bank));
       this.setState(s => ({ deals: x.deals, products: x.products, brands: x.brands, loaded: true,
-        ...(s.loaded ? {} : { name: x.name, browserOnly: (st && st.browserOnly) || null, ...(st ? { on: st.on || s.on, vals: { ...s.vals, ...(st.vals || {}) }, invNo: st.invNo || s.invNo, tpls: st.tpls || {}, me: { ...s.me, ...(st.me || {}) }, bank: { ...s.bank, ...(st.bank || {}) } } : {}) }) }));
+        ...(s.loaded ? {} : { name: x.name, browserOnly: (st && st.browserOnly) || null, ...(st ? { on: st.on || s.on, vals: { ...s.vals, ...(st.vals || {}) }, invNo: st.invNo || s.invNo, tpls: st.tpls || {}, usPay: st.usPay || {}, me: { ...s.me, ...(st.me || {}) }, bank: { ...s.bank, ...(st.bank || {}) } } : {}) }) }));
       if (!this._billingTried) { this._billingTried = true; this.loadBilling(); }
     } catch (e) { this.setState({ loaded: true }); this.say(userMessage(e)); }
   }
@@ -448,12 +448,21 @@ class Component extends DCLogic {
       F('IFSC', bank.ifsc, e => this.setState(s => ({ bank: { ...s.bank, ifsc: tidy.code(e.target.value).slice(0, 11) } })), { ph: 'HDFC0001234', err: errs['pay.ifsc'] || '' }),
       F('SWIFT (optional)', bank.swift, e => this.setState(s => ({ bank: { ...s.bank, swift: tidy.code(e.target.value).slice(0, 11) } })), { ph: 'For payments from abroad', err: errs['pay.swift'] || '' })
     ];
-    const methods = METHODS.map(([k, l, ic, sub]) => { const on = !!S.on[k];
+    // US creators (lib/region.ts): ACH, wire, check, Zelle, Venmo, PayPal, Stripe. Kept in this browser only.
+    const tax = usesIndianTax(shownRegion()), usErrs = usPayoutErrors(S.usPay || {});
+    const usGet = k => (k === 'paypal' || k === 'stripe' ? S.vals[k] : (S.usPay || {})[k]) || '';
+    const usSet = k => e => { const v = e.target.value; this.setState(s => (k === 'paypal' || k === 'stripe' ? { vals: { ...s.vals, [k]: v } } : { usPay: { ...(s.usPay || {}), [k]: v } })); };
+    const usMethods = US_PAYOUTS.map(m => { const on = !!S.on[m.k], sub = m.fields.length > 1 ? 'Account details' : m.fields[0][1];
+      const fields = m.fields.map(([key, label, ph, im]) => F(label, usGet(key), usSet(key), { ph: ph || '', im: im || undefined, err: usErrs['pay.' + key] || '' }));
+      return { k: m.k, l: m.label, ic: IC(m.icon), sub, on, fields, toggle: () => this.setState(s => ({ on: { ...s.on, [m.k]: !s.on[m.k] } })), bd: on ? '#7E65D6' : '#E4DEF7', dot: on ? '#7E65D6' : '#FFFFFF' }; });
+    const methods = !tax ? usMethods : METHODS.map(([k, l, ic, sub]) => { const on = !!S.on[k];
       const fields = k === 'bank' ? bankFields : [F(sub, S.vals[k] || '', setVal(k), { err: k === 'upi' ? errs['pay.upi'] || '' : '', ph: k === 'upi' ? 'name@bank' : '' })];
       return { k, l, ic: IC(ic), sub, on, fields, toggle: () => this.setState(s => ({ on: { ...s.on, [k]: !s.on[k] } })), bd: on ? '#7E65D6' : '#E4DEF7', dot: on ? '#7E65D6' : '#FFFFFF' }; });
     // Bank details as labelled rows. An old single-line bank entry still shows until the fields are filled in.
     const bankRows = [['Name', bank.name], ['Bank', bank.bank], ['Account', bank.acct], ['IFSC', tidy.code(bank.ifsc)], ['SWIFT', tidy.code(bank.swift)]].filter(r => r[1]).map(([k, v]) => ({ k, v }));
-    const rowsOf = k => k === 'bank' ? (bankRows.length ? bankRows : S.vals.bank ? [{ k: '', v: S.vals.bank }] : [])
+    const usRows = k => { const m = US_PAYOUTS.find(x => x.k === k); if (!m) return [];
+      return m.link ? (usGet(m.link) ? [{ k: '', v: usGet(m.link) }] : []) : m.rows.filter(([, key]) => usGet(key)).map(([label, key]) => ({ k: label, v: usGet(key) })); };
+    const rowsOf = k => !tax ? usRows(k) : k === 'bank' ? (bankRows.length ? bankRows : S.vals.bank ? [{ k: '', v: S.vals.bank }] : [])
       : k === 'upi' ? (S.vals.upi ? [{ k: 'UPI ID', v: S.vals.upi }] : []) : (S.vals[k] ? [{ k: '', v: S.vals[k] }] : []);
     const picked = methods.filter(m => m.on).map(m => { const rows = rowsOf(m.k); return { ...m, val: rows.length ? rows.map(r => r.v).join(' · ') : 'Add details' }; });
     const dueIso = I.due === 'On receipt' ? iso(now) : addDays(I.due === '15 days' ? 15 : 30);
@@ -463,26 +472,26 @@ class Component extends DCLogic {
     const blocked = (step === 0 && !I.brand.trim()) || (step === 1 && !(total > 0)) || (step === 2 && !picked.length);
     const items = I.items.map((it, i) => ({ ...it, dShow: it.d || 'Item', amt: money((+it.q || 0) * (+it.r || 0), cur), onD: upd(i, 'd'), onQ: upd(i, 'q'), onR: upd(i, 'r'), rmOp: I.items.length > 1 ? 1 : .35, rm: () => I.items.length > 1 && this.setState(s => ({ inv: { ...s.inv, items: s.inv.items.filter((_, j) => j !== i) } })) }));
     const deal = I.dealId && S.deals.find(x => x.id === I.dealId);
-    const mode = taxMode({ registered: !!me.gstReg, creatorState: me.state, brandState: I.state });
+    const mode = taxMode({ registered: tax && !!me.gstReg, creatorState: me.state, brandState: I.state });
     const tot = invoiceTotals({ sub: total, mode });
     const taxes = tot.taxes.map(t => ({ label: t.label, amount: money(t.amount, cur) }));
     const pan = tidy.code(me.pan), gstin = tidy.code(me.gstin), bGstin = tidy.code(I.gstin);
-    const meIds = (me.gstReg ? [gstin && 'GSTIN ' + gstin, pan && 'PAN ' + pan] : [pan && 'PAN ' + pan, 'Not registered under GST']).filter(Boolean);
+    const meIds = !tax ? [] : (me.gstReg ? [gstin && 'GSTIN ' + gstin, pan && 'PAN ' + pan] : [pan && 'PAN ' + pan, 'Not registered under GST']).filter(Boolean);
     const supply = I.state ? 'Place of supply: ' + stateName(I.state) + (I.state === OUTSIDE_INDIA ? '' : ` (${I.state})`) : '';
-    const toIds = [bGstin && 'GSTIN ' + bGstin, supply].filter(Boolean);
-    const words = 'Total in words: ' + amountInWords(tot.total, cur);
+    const toIds = tax ? [bGstin && 'GSTIN ' + bGstin, supply].filter(Boolean) : [];
+    const words = tax ? 'Total in words: ' + amountInWords(tot.total, cur) : '';
     const dueLine = I.due === 'On receipt' ? 'Payment is due on receipt.' : `Payment is due within ${I.due} (by ${dueShow}).`;
-    const via = picked.map(m => m.k === 'upi' ? (S.vals.upi ? 'UPI: ' + S.vals.upi : 'UPI') : { bank: 'bank transfer', stripe: 'Stripe link' }[m.k] || m.l);
+    const via = picked.map(m => !tax ? (US_PAYOUTS.find(x => x.k === m.k) || { via: m.l }).via : m.k === 'upi' ? (S.vals.upi ? 'UPI: ' + S.vals.upi : 'UPI') : { bank: 'bank transfer', stripe: 'Stripe link' }[m.k] || m.l);
     const to = I.email.trim();
     // The email and the PDF for a given invoice number.
     const make = num => {
       const subject = invoiceSubject({ num, name: S.name });
       const body = invoiceBody({ brand: I.brand, num, project: (deal && deal.project) || (I.items.find(it => it.d) || {}).d || '', dueLine, methods: via, name: S.name });
       const pdfData = {
-        paper: 'A4', num, issue: fdateL(iso(now)), due: dueShow, dueSub: I.due === 'On receipt' ? '' : I.due, message: body,
+        paper: tax ? 'A4' : INVOICE_DEFAULTS.US.paper, num, issue: fdateL(iso(now)), due: dueShow, dueSub: I.due === 'On receipt' ? '' : I.due, message: body,
         me: { name: S.name, address: me.address, ids: meIds }, to: { name: I.brand, legal: (I.legal || '').trim(), contact: I.email, address: I.address, ids: toIds },
-        sac: tidy.sac(me.sac), items: items.map(it => ({ desc: it.dShow, qty: it.q, rate: money(+it.r || 0, cur), amount: it.amt })),
-        subtotal: taxes.length ? money(total, cur) : undefined, taxes, total: undefined, amountDue: money(tot.due, cur), words, taxNote: taxNote(mode),
+        sac: tax ? tidy.sac(me.sac) : '', items: items.map(it => ({ desc: it.dShow, qty: it.q, rate: money(+it.r || 0, cur), amount: it.amt })),
+        subtotal: taxes.length ? money(total, cur) : undefined, taxes, total: undefined, amountDue: money(tot.due, cur), words, taxNote: tax ? taxNote(mode) : '',
         signature: me.sig ? { name: S.name, img: me.sig } : undefined,
         pay: picked.map(m => ({ label: m.l, rows: rowsOf(m.k) }))
       };
@@ -514,7 +523,7 @@ class Component extends DCLogic {
         e => { console.error(e); this.say("Couldn't make the PDF. Try again."); }).finally(() => { this._pdfBusy = false; });
     };
     const problem = () => {
-      const list = Object.values(errs);
+      const list = sendErrors(errs, tax, usErrs);
       if (list.length) return 'Fix the highlighted fields first: ' + list[0];
       if (mode === 'unknown') return "Pick your state and the brand's state so GST can be worked out.";
       return '';
@@ -544,18 +553,18 @@ class Component extends DCLogic {
     const brandFields = [
       F('Legal name', I.legal, setI('legal'), { ph: 'Registered company name, if different' }),
       F('Billing address', I.address, setI('address')),
-      F('Brand GSTIN', I.gstin, e => { const v = tidy.code(e.target.value).slice(0, 15), st = gstinState(v); this.setInv({ gstin: v, ...(st ? { state: st } : {}) }); }, { ph: 'Optional', err: errs['to.gstin'] || '' }),
-      F('State', I.state, setI('state'), { kind: 'select', options: [...STATES, [OUTSIDE_INDIA, 'Outside India']], ph: 'Select state', err: me.gstReg && !I.state ? 'Needed to work out GST' : '' })
+      ...(!tax ? [] : [F('Brand GSTIN', I.gstin, e => { const v = tidy.code(e.target.value).slice(0, 15), st = gstinState(v); this.setInv({ gstin: v, ...(st ? { state: st } : {}) }); }, { ph: 'Optional', err: errs['to.gstin'] || '' }),
+      F('State', I.state, setI('state'), { kind: 'select', options: [...STATES, [OUTSIDE_INDIA, 'Outside India']], ph: 'Select state', err: me.gstReg && !I.state ? 'Needed to work out GST' : '' })])
     ];
     const meFields = [
       F('Your address', me.address, setMe('address')),
-      F('Your state', me.state, setMe('state'), { kind: 'select', options: STATES, ph: 'Select your state', err: me.gstReg && !me.state ? 'Needed to work out GST' : '' }),
+      ...(!tax ? [] : [F('Your state', me.state, setMe('state'), { kind: 'select', options: STATES, ph: 'Select your state', err: me.gstReg && !me.state ? 'Needed to work out GST' : '' }),
       F('PAN', me.pan, e => this.setState(s => ({ me: { ...s.me, pan: tidy.code(e.target.value).slice(0, 10) } })), { ph: 'ABCDE1234F', err: errs['me.pan'] || '', hint: "Printed for the brand's TDS" }),
       { label: 'GST', kind: 'seg', value: !!me.gstReg, options: [[false, 'Not registered'], [true, 'Registered']], pick: v => this.setState(s => ({ me: { ...s.me, gstReg: v } })) },
-      ...(me.gstReg ? [F('GSTIN', me.gstin, e => { const v = tidy.code(e.target.value).slice(0, 15), st = gstinState(v); this.setState(s => ({ me: { ...s.me, gstin: v, ...(st ? { state: st } : {}), ...(st && !s.me.pan ? { pan: v.slice(2, 12) } : {}) } })); }, { ph: '27ABCDE1234F1Z5', err: errs['me.gstin'] || '' })] : [])
+      ...(me.gstReg ? [F('GSTIN', me.gstin, e => { const v = tidy.code(e.target.value).slice(0, 15), st = gstinState(v); this.setState(s => ({ me: { ...s.me, gstin: v, ...(st ? { state: st } : {}), ...(st && !s.me.pan ? { pan: v.slice(2, 12) } : {}) } })); }, { ph: '27ABCDE1234F1Z5', err: errs['me.gstin'] || '' })] : [])])
     ];
     return { on: true, no, stepNum: step + 1, title: TITLES[step], s0: step === 0, s1: step === 1, s2: step === 2, s3: step === 3, brand: I.brand, email: I.email, brandShow: (I.legal || '').trim() || I.brand || 'Brand', total: money(tot.due, cur), dueShow, dated: fdateY(iso(now)), items, methods, picked,
-      brandFields, meFields, meIds: meIds.join('\n'), toIds: toIds.join('\n'), taxRows: taxes, words, taxNoteTxt: taxNote(mode), savedNote: serverNo ? 'Saved to your account for every invoice.' : '',
+      brandFields, meFields, meIds: meIds.join('\n'), toIds: toIds.join('\n'), taxRows: taxes, words, taxNoteTxt: tax ? taxNote(mode) : '', savedNote: serverNo ? 'Saved to your account for every invoice.' : '',
       pdf: () => send('pdf'),
       steps: STEPS.map((l, i) => ({ l, go: () => i <= step && this.setInv({ step: i }), bar: i <= step ? '#7E65D6' : '#E4DEF7', fg: i <= step ? '#15122B' : '#5E5E66' })),
       dues: ['On receipt', '15 days', '30 days'].map(l => { const on = I.due === l; return { l, on, go: () => this.setInv({ due: l }), bd: on ? '#7E65D6' : '#E4DEF7', bg: on ? '#EFEAFB' : '#FFFFFF', fg: on ? '#5B43BF' : '#15122B' }; }),

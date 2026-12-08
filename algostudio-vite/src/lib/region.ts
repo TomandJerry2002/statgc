@@ -85,6 +85,77 @@ export function switchRegion(prev: { region: Region; tz?: string | null; cur?: s
 }
 
 // ---------------------------------------------------------------------
+// Payments (Phase 2). FlowGC only records payments; it never moves money.
+// ---------------------------------------------------------------------
+
+/**
+ * "How did they pay?" when recording a payment. Stored as plain text, so payments recorded
+ * earlier keep whatever method they had. India's list is unchanged from before regions existed.
+ */
+export const PAYMENT_METHODS: Record<Region, string[]> = {
+  IN: ['UPI', 'Bank transfer', 'Cheque', 'Cash', 'PayPal', 'Wise', 'Other'],
+  US: ['ACH', 'Wire', 'Check', 'Zelle', 'Venmo', 'PayPal', 'Stripe', 'Other'],
+};
+export const DEFAULT_PAYMENT_METHOD: Record<Region, string> = { IN: 'UPI', US: 'ACH' };
+
+/** The payment's reference (payment_receipts.utr): free text, optional. */
+export const PAYMENT_REFERENCE: Record<Region, { label: string; placeholder: string; prefix: string; none: string }> = {
+  IN: { label: 'UTR', placeholder: 'Reference number', prefix: 'UTR ', none: 'No UTR' },
+  US: { label: 'Transaction or check number (optional)', placeholder: 'ACH trace, wire reference or check no.', prefix: 'Ref ', none: 'No reference' },
+};
+
+/** Defaults for a new invoice. India's are the ones it always had. */
+export const INVOICE_DEFAULTS: Record<Region, { methods: string[]; notes: string; paper: 'A4' | 'Letter' }> = {
+  IN: { methods: ['bank', 'upi', 'paypal'], notes: 'Thank you for the collab! Please share the UTR once the payment is made.', paper: 'A4' },
+  US: { methods: ['ach', 'zelle'], notes: 'Thank you for the collab! Please include the invoice number with your payment.', paper: 'Letter' },
+};
+
+/** GST, PAN, SAC, state codes, "place of supply" and amount in words are Indian invoice rules. */
+export const usesIndianTax = (region: Region) => region === 'IN';
+
+/**
+ * How a US creator can be paid, as printed on the invoice. Every field key here is kept in this
+ * browser only: none of them is a profiles column, so they are never sent to FlowGC's servers.
+ * fields: [key, label, placeholder, inputmode]; rows: [label on the invoice, key].
+ */
+export type PayoutMethod = { k: string; label: string; icon: string; via: string; fields: [string, string, string?, string?][]; rows: [string, string][]; link?: string };
+export const US_PAYOUTS: PayoutMethod[] = [
+  { k: 'ach', label: 'ACH bank transfer', icon: 'landmark', via: 'ACH bank transfer',
+    fields: [['usName', 'Account holder name'], ['usBank', 'Bank name', 'e.g. Chase'], ['usRouting', 'Routing number (ABA)', '9 digits', 'numeric'],
+      ['usAcct', 'Account number', '', 'numeric'], ['usType', 'Account type', 'Checking or savings']],
+    rows: [['Name', 'usName'], ['Bank', 'usBank'], ['Routing', 'usRouting'], ['Account', 'usAcct'], ['Type', 'usType']] },
+  { k: 'wire', label: 'Wire transfer', icon: 'building-2', via: 'wire transfer',
+    fields: [['usName', 'Account holder name'], ['usBank', 'Bank name', 'e.g. Chase'], ['usWireRouting', 'Wire routing number', 'If different from the ACH one', 'numeric'],
+      ['usAcct', 'Account number', '', 'numeric'], ['usSwift', 'SWIFT code (international wires)', 'e.g. CHASUS33'], ['usBankAddress', 'Bank address (optional)']],
+    rows: [['Name', 'usName'], ['Bank', 'usBank'], ['Wire routing', 'usWireRouting'], ['Account', 'usAcct'], ['SWIFT', 'usSwift'], ['Bank address', 'usBankAddress']] },
+  { k: 'check', label: 'Check', icon: 'mail', via: 'check',
+    fields: [['checkPayee', 'Make checks payable to'], ['checkAddress', 'Mail checks to', 'Street, city, state, ZIP']],
+    rows: [['Payable to', 'checkPayee'], ['Mail to', 'checkAddress']] },
+  { k: 'zelle', label: 'Zelle', icon: 'smartphone', via: 'Zelle', fields: [['zelle', 'Zelle email or phone', 'you@email.com']], rows: [['Zelle', 'zelle']] },
+  { k: 'venmo', label: 'Venmo', icon: 'wallet', via: 'Venmo', fields: [['venmo', 'Venmo username', '@yourname']], rows: [['Venmo', 'venmo']] },
+  { k: 'paypal', label: 'PayPal', icon: 'globe', via: 'PayPal', fields: [['paypal', 'PayPal email', 'you@email.com']], rows: [['Email', 'paypal']] },
+  { k: 'stripe', label: 'Stripe', icon: 'credit-card', via: 'Stripe link', fields: [['stripe', 'Stripe payment link', 'https://buy.stripe.com/…']], rows: [], link: 'stripe' },
+];
+/** Every key the US payout fields use (all browser-only). */
+export const US_PAYOUT_KEYS = [...new Set(US_PAYOUTS.flatMap(m => m.fields.map(f => f[0])))];
+
+/** ABA routing number: 9 digits with the 3-7-1 checksum. */
+export function abaValid(v: string): boolean {
+  const d = (v || '').replace(/[\s-]/g, '');
+  if (!/^\d{9}$/.test(d)) return false;
+  const n = d.split('').map(Number);
+  return (3 * (n[0] + n[3] + n[6]) + 7 * (n[1] + n[4] + n[7]) + (n[2] + n[5] + n[8])) % 10 === 0;
+}
+/** Problems with US bank fields, keyed "pay.<key>" like fieldErrors. Empty fields are fine. */
+export function usPayoutErrors(pay: Record<string, string | undefined>): Record<string, string> {
+  const e: Record<string, string> = {}, digits = (s?: string) => (s || '').replace(/[\s-]/g, '');
+  for (const k of ['usRouting', 'usWireRouting']) if (pay[k] && !abaValid(pay[k]!)) e['pay.' + k] = 'A routing number is 9 digits; check it against your bank';
+  if (pay.usAcct && !/^\d{4,17}$/.test(digits(pay.usAcct))) e['pay.usAcct'] = 'Account number is 4–17 digits';
+  if (pay.usSwift && !/^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$/.test((pay.usSwift || '').toUpperCase().trim())) e['pay.usSwift'] = 'SWIFT is 8 or 11 characters, like CHASUS33';
+  return e;
+}
+
+// ---------------------------------------------------------------------
 // Region the screens are showing. Set once the profile loads (and when
 // Settings changes it); the formatters in format.ts read it. Demo and
 // logged-out pages never set it, so they stay India.
