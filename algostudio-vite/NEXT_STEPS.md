@@ -69,3 +69,14 @@ Open items for US support (region IN / US). Phases run in order and each one wai
   the invoice date, usage rights and paid usage with dates, exclusivity, kill fee, revision rounds, raw footage,
   gifted product value, agency commission (gross / commission / net), and the disclosure checkbox on planned
   posts with a deal-level default.
+
+## Phase 4: tax helpers (planning estimates only, never advice)
+- Already planned: US set-aside note (self-employment tax about 15.3%, suggest 25–30%), W-9 / W-8BEN tracking per
+  brand (by creator region and brand country), the 1099-NEC flag from a per-year threshold table (2025: $600,
+  2026: $2,000), the 1099-K note for platform payments ($20,000 and 200 transactions), US quarterly estimated-tax
+  reminders (next business day after weekends and holidays), and for India creators with foreign clients: FIRC / FIRA
+  received, GST LUT status and conversion / transfer fees. A "not tax or legal advice" note next to every feature.
+- **Export invoice wording follows the LUT status (added 2026-12-08).** Once the GST LUT status field exists, an India
+  creator's invoice to a brand outside India should state the basis instead of only showing the planning note:
+  with a filed LUT, "Supply meant for export under LUT without payment of IGST" (zero-rated); without one, IGST is
+  charged on the invoice. Phase 3c only shows the planning note.
