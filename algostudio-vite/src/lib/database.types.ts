@@ -315,6 +315,7 @@ export type Database = {
       profiles: {
         Row: {
           address: string | null
+          billing_saved_at: string | null
           created_at: string
           full_name: string | null
           gst_registered: boolean
@@ -340,6 +341,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           address?: string | null
+          billing_saved_at?: string | null
           created_at?: string
           full_name?: string | null
           gst_registered?: boolean
@@ -364,6 +366,7 @@ export type Database = {
         }
         Update: {
           address?: string | null
+          billing_saved_at?: string | null
           created_at?: string
           full_name?: string | null
           gst_registered?: boolean

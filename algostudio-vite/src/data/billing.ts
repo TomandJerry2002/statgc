@@ -22,11 +22,21 @@ export type BrandBilling = Pick<Tables<'brands'>, typeof BRAND[number]>;
 // Missing column (42703 / PGRST204) or function (42883 / PGRST202): migration 15 isn't live.
 const notLive = (e: PostgrestError) => ['42703', 'PGRST204', '42883', 'PGRST202'].includes(e.code);
 
+/**
+ * What the invoice reads: the details plus billing_saved_at (migration 18), which says whether the
+ * account has ever saved them. Null = never saved: browser copies may fill empty fields.
+ */
+export type LoadedBilling = Billing & { billing_saved_at: string | null };
+
 /** The signed-in creator's invoice details, or null before migration 15. */
-export async function getBilling(): Promise<Billing | null> {
-  const { data, error } = await supabase().from('profiles').select(BILLING.join(', ')).maybeSingle();
-  if (error) { if (notLive(error)) return null; fail(error); }
-  return data as unknown as Billing | null;
+export async function getBilling(): Promise<LoadedBilling | null> {
+  const { data, error } = await supabase().from('profiles').select(BILLING.join(', ') + ', billing_saved_at').maybeSingle();
+  if (!error) return data as unknown as LoadedBilling | null;
+  if (!notLive(error)) fail(error);
+  // Before migration 18 the column is missing: read without it, as "never saved" (the old behaviour).
+  const old = await supabase().from('profiles').select(BILLING.join(', ')).maybeSingle();
+  if (old.error) { if (notLive(old.error)) return null; fail(old.error); }
+  return old.data ? { ...(old.data as unknown as Billing), billing_saved_at: null } : null;
 }
 
 /** Only the keys present are written. `id` is the profile row; RLS still checks it. */

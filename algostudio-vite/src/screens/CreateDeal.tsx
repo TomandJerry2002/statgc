@@ -13,11 +13,11 @@ a:hover{color:#064F37}
 *{box-sizing:border-box}
 
 `;
-const LINKS = ["https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&family=Oi&family=IBM+Plex+Mono:wght@400;500&display=swap"];
+const LINKS: string[] = [];
 
 class Component extends DCLogic {
   renderVals() {
-    const I = n => `url(https://unpkg.com/lucide-static@0.460.0/icons/${n}.svg) center/contain no-repeat`;
+    const I = n => `url(/assets/icons/${n}.svg) center/contain no-repeat`;
     const em = '#0A7F55', dis = '#76767E', red = '#B42318', orange = '#B4560F', muted = '#5E5E66', faint = '#86868E';
     const mk = (type, o = {}) => ({ mt: '0px', ...o, ['is' + type]: true });
     const H = (t, d) => mk('H', { t, d });

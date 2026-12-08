@@ -14,7 +14,7 @@ a{color:#5A43B5;text-decoration:none}a:hover{color:#3F2E8C;text-decoration:under
 
 .p-flowgcterms-0:hover{border-color:#111111 !important}
 `;
-const LINKS = ["https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600&family=Jost:wght@400;500;600&display=swap"];
+const LINKS: string[] = [];
 
 class Component extends DCLogic {}
 
