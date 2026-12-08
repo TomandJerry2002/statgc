@@ -7,7 +7,7 @@ import { DCLogic, DCHost, sty, T, S, L, R, hostPos, XImport } from '@/dc/runtime
 const CSS = `html,body{margin:0;background:#E9E7F0}a{color:#6D55C9}a:hover{color:#4E3AA8}html,body{scrollbar-width:none;-ms-overflow-style:none}html::-webkit-scrollbar,body::-webkit-scrollbar{display:none;width:0;height:0}
 
 `;
-const LINKS = ["https://fonts.googleapis.com/css2?family=Jost:wght@500;600&display=swap"];
+const LINKS: string[] = [];
 
 class Component extends DCLogic {
   fr = React.createRef();

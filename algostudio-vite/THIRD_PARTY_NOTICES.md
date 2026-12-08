@@ -3,12 +3,12 @@
 FlowGC uses the following third-party assets. All allow commercial use.
 
 ## Fonts
-- **Bricolage Grotesque**, **Jost**, **Oi**: SIL Open Font License 1.1, loaded from Google Fonts. https://openfontlicense.org
+- **Bricolage Grotesque**, **Jost**, **Oi**, **IBM Plex Mono** (`public/assets/fonts/*.woff2`, Latin and Latin Extended subsets, downloaded from Google Fonts and served from our own site): SIL Open Font License 1.1. https://openfontlicense.org
 - **Satoshi** (`public/assets/Satoshi-Variable.woff2`, and the static `public/assets/pdf/Satoshi-*.ttf` used inside invoice PDFs): Indian Type Foundry Free Font License (ITF FFL), from Fontshare. Free for personal and commercial use; the font file may not be sold or redistributed on its own. https://www.fontshare.com/licenses/itf-ffl
 - **Jost Medium** (`public/assets/pdf/Jost-Medium.woff`, from Fontsource) and **Noto Sans** (`public/assets/pdf/NotoSans-Rupee-*.ttf`, cut down to the ₹ sign, which Satoshi and Jost lack): SIL Open Font License 1.1. https://openfontlicense.org
 
 ## Icons
-- **Lucide** (`public/assets/icons/*.svg` and icons loaded from unpkg.com/lucide-static): ISC License.
+- **Lucide** (`public/assets/icons/*.svg`, from lucide-static 0.460.0, served from our own site): ISC License.
 
   Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (MIT). All other copyright (c) for Lucide are held by Lucide Contributors 2022.
 

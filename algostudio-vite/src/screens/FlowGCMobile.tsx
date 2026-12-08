@@ -48,7 +48,7 @@ html,body{scrollbar-width:none;-ms-overflow-style:none}html::-webkit-scrollbar,b
 .p-flowgcmobile-3:active{transform:scale(.94) !important}
 .p-flowgcmobile-4:active{transform:scale(.95) !important}
 `;
-const LINKS = ["https://fonts.googleapis.com/css2?family=Jost:wght@500;600&display=swap"];
+const LINKS: string[] = [];
 
 const LS = 'flowgc.mobile.v1';
 const IC = n => `url(/assets/icons/${n}.svg)`;

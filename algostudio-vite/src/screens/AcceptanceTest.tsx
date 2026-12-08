@@ -13,7 +13,7 @@ a:hover{color:#064F37}
 *{box-sizing:border-box}
 
 `;
-const LINKS = ["https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap"];
+const LINKS: string[] = [];
 
 const R={fixed:['Fixed · re-check','#E9F7F0','#076645'],pass:['Pass','#EFF6E5','#3E7420'],partial:['Partial','#FFF0E3','#B4560F'],fail:['Fail','#FDE8E8','#B42318'],device:['Needs device / backend','#EEF2FF','#2F45C4']};
 const APP='app/AlgoStudio%20App.html';

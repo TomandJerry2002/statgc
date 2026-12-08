@@ -15,7 +15,7 @@ a:hover{color:inherit}
 :focus-visible{outline:2px solid #F0BE5E;outline-offset:3px}
 
 `;
-const LINKS = ["https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700&display=swap"];
+const LINKS: string[] = [];
 
 class Component extends DCLogic {
   state = (() => {
