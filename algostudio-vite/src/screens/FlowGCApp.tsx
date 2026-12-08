@@ -1366,7 +1366,7 @@ class Component extends DCLogic {
           } };
       } else if (M.type === 'confirm') {
         const n = M.dealIds.length, ds = n > 1 ? 's' : '';
-        md = { ...base, isConfirm: true, title: `Delete ${M.name}?`, confirmText: n ? `This deletes ${M.name}, its ${n} deal${ds} and all their payments and receipts. Money received on them will no longer count in your totals. This can't be undone.` : `${M.name} has no deals. This removes the brand and its contact details.`,
+        md = { ...base, isConfirm: true, title: `Delete ${M.name}?`, confirmText: n ? `This permanently deletes ${M.name}, its ${n} deal${ds} and all their payments, receipts and receipt screenshots, plus the brand's contact and billing details. Money received on them will no longer count in your totals. This can't be undone.` : `${M.name} has no deals. This permanently deletes the brand, its contact details and its billing details (legal name, GSTIN, billing address). This can't be undone.`,
           saveLabel: n ? `Delete brand and ${n} deal${ds}` : 'Delete brand', saveBg: '#B42318',
           save: () => {
             const gone = s => ({ modal: null, ...(M.dealIds.includes(s.dealId) ? { page: 'brands', dealId: null } : {}) });
