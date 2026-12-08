@@ -54,8 +54,16 @@ Each item says who does it. Paths are as of 8 December 2026.
 
 Open items for US support (region IN / US). Phases run in order and each one waits for approval.
 
+## Before us-mode is merged into main
+- **Migrations 19 and 20 must be on production first.** us-mode reads and writes their columns and functions; it has
+  fallbacks for a database without them, but merging before they are live would ship those fallbacks to every user.
+  See item 3 above for the production options.
+
 ## Known gaps (later)
 - **Native date pickers** (`<input type="date">`) still show the computer's own date format, not the creator's region (for example 04/11/2026 on an Indian-English machine). Browsers don't let a page change this; fixing it means a custom date field.
+- **Mobile invoice parity (later):** the mobile invoice has Net 45/60 and US numbering but no PO number field and doesn't
+  take the due date from the deal's payment terms (mobile deals don't load the Phase 3 terms yet).
+- **PO number in the invoice email subject (later):** today the PO is on the invoice (preview and PDF) only.
 - **Reminder templates still say "share the UTR"**, including for US creators, until Phase 5 adds US-tone templates.
 
 ## Phase 3: deal and invoice fields (added 2026-12-08)
