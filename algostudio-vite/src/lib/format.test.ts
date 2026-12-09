@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fmtTime, inr, usDate, usDateLong, usDateShort, usMoney } from '@/lib/format';
+import { dayHeading, fmtTime, inr, usDate, usDateLong, usDateShort, usMoney } from '@/lib/format';
 import { todayIn } from '@/lib/dates';
 
 describe('US formats', () => {
@@ -44,5 +44,19 @@ describe('todayIn', () => {
   it('is a YYYY-MM-DD date in the zone it is given', () => {
     expect(todayIn('Asia/Kolkata')).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(todayIn('America/Los_Angeles')).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+});
+
+describe('Home header date', () => {
+  it('India: "Wednesday, 9 December 2026"', () => {
+    expect(dayHeading('2026-12-09')).toBe('Wednesday, 9 December 2026');
+    expect(dayHeading('2026-11-04')).toBe('Wednesday, 4 November 2026');  // the demo's date, as before
+  });
+  it('US: "Wednesday, December 9, 2026"', () => {
+    expect(dayHeading('2026-12-09', true)).toBe('Wednesday, December 9, 2026');
+  });
+  it('reads the date as a calendar day, so no time zone can shift it', () => {
+    expect(dayHeading('2027-01-01')).toBe('Friday, 1 January 2027');
+    expect(dayHeading('2027-01-01', true)).toBe('Friday, January 1, 2027');
   });
 });

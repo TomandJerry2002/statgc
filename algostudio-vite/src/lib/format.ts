@@ -45,6 +45,14 @@ export const usDateShort = (iso: string) => (iso ? US_NUM_SHORT.format(utcDay(is
 /** Dec 7, 2026: invoices, PDFs and messages to brands. */
 export const usDateLong = (iso: string) => (iso ? US_MEDIUM.format(utcDay(iso)) : '');
 
+const DAY_PARTS = (locale: string) => new Intl.DateTimeFormat(locale, { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+const IN_DAY = DAY_PARTS('en-GB'), US_DAY = DAY_PARTS('en-US');
+/** Home header: "Wednesday, 9 December 2026" (India) or "Wednesday, December 9, 2026" (US). Built from parts so the comma doesn't depend on the browser. */
+export const dayHeading = (iso: string, us = false) => {
+  const p = (us ? US_DAY : IN_DAY).formatToParts(utcDay(iso)).reduce<Record<string, string>>((o, x) => ((o[x.type] = x.value), o), {});
+  return us ? `${p.weekday}, ${p.month} ${p.day}, ${p.year}` : `${p.weekday}, ${p.day} ${p.month} ${p.year}`;
+};
+
 export const mask = (e: string) => {
   e = String(e || '');
   if (e.includes('•')) return e;
