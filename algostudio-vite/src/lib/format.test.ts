@@ -66,8 +66,10 @@ describe('Home greeting', () => {
     expect(firstWord('James Smith')).toBe('James');
     expect(firstWord('Sam Rao')).toBe('Sam');
     expect(firstWord('Asha  Rao')).toBe('Asha');
-    expect(firstWord('  ')).toBe('there');
-    expect(firstWord(null)).toBe('there');
+    expect(firstWord(' Sam Rao')).toBe('Sam');
+    expect(firstWord('\tAsha \n Rao ')).toBe('Asha');
+    expect(firstWord('  ')).toBe('');
+    expect(firstWord(null)).toBe('');
   });
   it("follows the hour in the creator's time zone", () => {
     const at = (iso: string) => new Date(iso);

@@ -71,5 +71,5 @@ export const greeting = (now: Date, timeZone: string) => {
   const h = Number(new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', hourCycle: 'h23' }).format(now));
   return h >= 5 && h < 12 ? 'Good morning' : h >= 12 && h < 17 ? 'Good afternoon' : 'Good evening';
 };
-/** First name for greetings: the first word, split on spaces (never on a letter). */
-export const firstWord = (name: string | null | undefined, fallback = 'there') => (name || '').trim().split(/\s+/)[0] || fallback;
+/** First name for greetings: the first word, split on any run of whitespace (never on a letter); '' when blank. */
+export const firstWord = (name: string | null | undefined, fallback = '') => (name || '').trim().split(/\s+/)[0] || fallback;
