@@ -49,8 +49,8 @@ function toMobile(d: LiveDeal, brandName: string): MDeal {
 export async function loadMobile() {
   const all = await loadAll();
   const names: Record<string, string> = {};
-  const brands: Record<string, { id: string; email: string; state: string; country: string }> = {};
-  for (const b of all.brands) { names[b.id] = b.name; brands[b.name] = { id: b.id, email: b.email, state: (b as { state?: string }).state ?? '', country: (b as { country?: string }).country ?? '' }; }
+  const brands: Record<string, { id: string; email: string; state: string; country: string; taxForm: string; taxFormOn: string }> = {};
+  for (const b of all.brands) { names[b.id] = b.name; brands[b.name] = { id: b.id, email: b.email, state: (b as { state?: string }).state ?? '', country: (b as { country?: string }).country ?? '', taxForm: (b as { taxForm?: string }).taxForm ?? '', taxFormOn: (b as { taxFormOn?: string }).taxFormOn ?? '' }; }
   const open = (all.deals as unknown as LiveDeal[])
     .filter(d => !d.dates.cancelled && !d.dates.declined && d.srv.status !== 'cancelled' && d.srv.status !== 'declined');
   const deals = open.filter(d => !d.barter).map(d => toMobile(d, names[d.brandId] ?? 'Brand'));
@@ -128,6 +128,8 @@ export const mobileActions = {
   deleteDeal: (d: MDeal, _today?: string) => actions.deleteDeal(d.id),
 
   setBrandEmail: (brandId: string, email: string) => actions.editBrand(brandId, { email }),
+  /** W-9 / W-8BEN and the date it was signed (migration 21). */
+  setBrandTaxForm: (brandId: string, form: string, signedOn: string) => actions.editBrand(brandId, { tax_form: form || null, tax_form_signed_on: form ? signedOn || null : null }),
   saveName: actions.saveName,
   saveRegion: actions.saveRegion,
 };

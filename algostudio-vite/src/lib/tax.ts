@@ -177,3 +177,59 @@ export function k1099Note(today: string, receipts: TaxReceipt[]): K1099VM {
 /** Every receipt on a set of deals, flattened for the helpers above. */
 export const receiptsOf = (deals: { brandId: string; currency: string; payments: { receipts: { amount: number; date: string; method?: string }[] }[] }[]): TaxReceipt[] =>
   deals.flatMap(d => d.payments.flatMap(p => p.receipts.map(r => ({ brandId: d.brandId, amount: r.amount, currency: d.currency, date: r.date, method: r.method || '' }))));
+
+// ---------------------------------------------------------------------
+// W-9 / W-8BEN per brand (Phase 4c, migration 21). Only the form and the date are kept, never the form itself.
+// ---------------------------------------------------------------------
+export type TaxForm = 'w9' | 'w8ben';
+export const TAX_FORM_LABEL: Record<TaxForm, string> = { w9: 'W-9', w8ben: 'W-8BEN' };
+
+/** Which form a brand usually asks for: a US creator gives a US brand a W-9; an India creator gives a US brand a W-8BEN. */
+export function taxFormFor(region: string, brandCountry?: string | null): TaxForm | null {
+  if (region === 'US') return !brandCountry || brandCountry === 'US' ? 'w9' : null;
+  return brandCountry === 'US' ? 'w8ben' : null;
+}
+
+/** A W-8BEN stays valid until the end of the third calendar year after it was signed (signed in 2026 → 31 Dec 2029). */
+export const w8benLapses = (signedOn: string) => `${Number(signedOn.slice(0, 4)) + 3}-12-31`;
+
+export const RESEND_SOON_DAYS = 90;
+
+export type TaxFormStatus = { tone: 'ok' | 'soon' | 'lapsed' | 'missing'; text: string; badge: string };
+
+/** What the brand screens say about the form. fmt formats a 'YYYY-MM-DD' date for the creator's region. */
+export function taxFormStatus(form: TaxForm | null | undefined, signedOn: string | null | undefined, today: string, fmt: (iso: string) => string): TaxFormStatus | null {
+  if (!form) return null;
+  const L = TAX_FORM_LABEL[form];
+  if (!signedOn) return { tone: 'missing', badge: '', text: `Add the date you signed and sent the ${L}.` };
+  if (form === 'w9') return { tone: 'ok', badge: '', text: `${L} sent ${fmt(signedOn)}. It doesn't expire: send a new one only if your name, address or tax ID changes.` };
+  const lapse = w8benLapses(signedOn);
+  if (today > lapse) return { tone: 'lapsed', badge: `${L} lapsed`, text: `${L} lapsed on ${fmt(lapse)}. Send a new one before their next payment, or they may withhold US tax.` };
+  if (today >= addDays(lapse, -RESEND_SOON_DAYS)) return { tone: 'soon', badge: `${L}: resend soon`, text: `${L} lapses on ${fmt(lapse)}. Send a new one before then.` };
+  return { tone: 'ok', badge: '', text: `${L} signed ${fmt(signedOn)}, valid until ${fmt(lapse)}.` };
+}
+
+/** The hint under the form picker: why a brand asks for it. */
+export const TAX_FORM_HINT: Record<TaxForm, string> = {
+  w9: 'US brands usually ask for a W-9 before they pay you, so they can send you a 1099.',
+  w8ben: 'US brands usually ask for a W-8BEN to confirm you are not a US person, so they don\'t withhold US tax.',
+};
+
+const KEPT = 'FlowGC keeps only which form and the date, never the form itself. ' + NOT_ADVICE;
+
+/** The brand form's tax-form field: shown when the brand usually asks for one, or one is already tracked. */
+export function taxFormField<E>(x: { region: string; country?: string | null; form?: string | null; date?: string | null; today: string; fmt: (iso: string) => string; onForm: (e: E) => void; onDate: (e: E) => void }) {
+  const suggested = taxFormFor(x.region, x.country), form = (x.form === 'w9' || x.form === 'w8ben' ? x.form : '') as TaxForm | '';
+  if (!suggested && !form) return null;
+  return {
+    value: form, options: [['', 'Not tracked'], ['w9', 'W-9'], ['w8ben', 'W-8BEN']] as [string, string][],
+    onForm: x.onForm, date: x.date || '', onDate: x.onDate, dateMax: x.today,
+    hint: !form && suggested ? TAX_FORM_HINT[suggested] : '', status: taxFormStatus(form || null, x.date, x.today, x.fmt), note: KEPT,
+  };
+}
+
+/** Brand rows: a warning badge only when a W-8BEN needs resending (lapsing within 90 days, or lapsed). */
+export function taxFormBadge(form: string | null | undefined, date: string | null | undefined, today: string, fmt: (iso: string) => string) {
+  const st = taxFormStatus(form === 'w9' || form === 'w8ben' ? form : null, date, today, fmt);
+  return st && st.badge ? { text: st.badge, tip: st.text, warn: true } : null;
+}

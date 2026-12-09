@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { estimatedTaxQuarters, federalHolidays, k1099ByPlatform, necByBrand, necThreshold, nextEstimatedTax, nextTaxBusinessDay, receivedBetween, type TaxReceipt } from '@/lib/tax';
+import { estimatedTaxQuarters, federalHolidays, k1099ByPlatform, necByBrand, necThreshold, nextEstimatedTax, nextTaxBusinessDay, receivedBetween, taxFormFor, taxFormStatus, w8benLapses, type TaxReceipt } from '@/lib/tax';
 
 describe('US federal holidays', () => {
   it('2026, with 4 July (a Saturday) observed on Friday 3 July', () => {
@@ -74,4 +74,31 @@ describe('1099-K', () => {
 it('received in a period: USD only, both ends included', () => {
   const list = [r('a', 100, '2026-09-01'), r('a', 200, '2026-12-31'), r('a', 400, '2027-01-01'), r('a', 800, '2026-10-01', 'ACH', 'INR')];
   expect(receivedBetween(list, '2026-09-01', '2026-12-31')).toBe(300);
+});
+
+describe('W-9 / W-8BEN', () => {
+  const f = (iso: string) => iso;   // dates as-is, to keep the expectations readable
+  it('which form: US creator + US (or unset) brand → W-9; India creator + US brand → W-8BEN; otherwise none', () => {
+    expect(taxFormFor('US', 'US')).toBe('w9');
+    expect(taxFormFor('US', '')).toBe('w9');
+    expect(taxFormFor('US', 'IN')).toBeNull();
+    expect(taxFormFor('IN', 'US')).toBe('w8ben');
+    expect(taxFormFor('IN', '')).toBeNull();
+    expect(taxFormFor('IN', 'GB')).toBeNull();
+  });
+  it('a W-8BEN signed in 2026 lapses at the end of 2029, whatever the day it was signed', () => {
+    expect(w8benLapses('2026-01-01')).toBe('2029-12-31');
+    expect(w8benLapses('2026-12-31')).toBe('2029-12-31');
+  });
+  it('W-8BEN: valid, then "resend soon" in the last 90 days, then lapsed', () => {
+    expect(taxFormStatus('w8ben', '2026-03-01', '2029-10-01', f)).toMatchObject({ tone: 'ok', badge: '' });
+    expect(taxFormStatus('w8ben', '2026-03-01', '2029-10-02', f)).toMatchObject({ tone: 'soon', badge: 'W-8BEN: resend soon' });
+    expect(taxFormStatus('w8ben', '2026-03-01', '2029-12-31', f)).toMatchObject({ tone: 'soon' });
+    expect(taxFormStatus('w8ben', '2026-03-01', '2030-01-01', f)).toMatchObject({ tone: 'lapsed', badge: 'W-8BEN lapsed' });
+  });
+  it('W-9 never lapses; no form → nothing; form without a date → asks for it', () => {
+    expect(taxFormStatus('w9', '2020-01-01', '2035-01-01', f)).toMatchObject({ tone: 'ok', badge: '' });
+    expect(taxFormStatus(null, '2026-01-01', '2026-06-01', f)).toBeNull();
+    expect(taxFormStatus('w8ben', null, '2026-06-01', f)).toMatchObject({ tone: 'missing' });
+  });
 });

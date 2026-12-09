@@ -102,7 +102,7 @@ export async function loadAll() {
     fullName: profile?.full_name ?? '',
     taxPct: profile?.tax_set_aside_pct ?? 20,
     email: session.data.session?.user.email ?? '',
-    brands: brands.map(b => ({ id: b.id, name: b.name, phone: b.phone ?? '', email: b.email ?? '', instagram: b.instagram ?? '', state: b.state ?? '', country: (b as { country?: string | null }).country ?? '' })),
+    brands: brands.map(b => ({ id: b.id, name: b.name, phone: b.phone ?? '', email: b.email ?? '', instagram: b.instagram ?? '', state: b.state ?? '', country: (b as { country?: string | null }).country ?? '', taxForm: b.tax_form ?? '', taxFormOn: b.tax_form_signed_on ?? '' })),
     deals: deals.filter(d => d.id).map(d => ({
       id: d.id!, brandId: d.brand_id, project: d.project_name ?? '', currency: d.currency ?? 'INR', amount: d.offer_amount,
       barter: d.deal_type === BARTER_PR,
@@ -178,10 +178,10 @@ export const actions = {
   signedUrls,
   signedUrl,
   checkScreenshot,
-  addBrand: async (x: { name: string; phone: string; email: string; instagram: string; state?: string; country?: string }) =>
-    (await createBrand({ name: x.name, phone: x.phone || null, email: x.email || null, instagram: x.instagram || null, state: x.state || null, country: x.country || null })).id,
+  addBrand: async (x: { name: string; phone: string; email: string; instagram: string; state?: string; country?: string; tax_form?: string | null; tax_form_signed_on?: string | null }) =>
+    (await createBrand({ name: x.name, phone: x.phone || null, email: x.email || null, instagram: x.instagram || null, state: x.state || null, country: x.country || null, tax_form: x.tax_form || null, tax_form_signed_on: x.tax_form_signed_on || null })).id,
   /** Only the fields passed are written (see updateBrand). */
-  editBrand: (id: string, x: { name?: string; phone?: string; email?: string; instagram?: string; state?: string; country?: string }) => updateBrand(id, x),
+  editBrand: (id: string, x: { name?: string; phone?: string; email?: string; instagram?: string; state?: string; country?: string; tax_form?: string | null; tax_form_signed_on?: string | null }) => updateBrand(id, x),
   deleteBrand,
   setDisputed,
   setWrittenOff,
