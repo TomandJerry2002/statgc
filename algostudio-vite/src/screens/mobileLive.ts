@@ -49,14 +49,14 @@ function toMobile(d: LiveDeal, brandName: string): MDeal {
 export async function loadMobile() {
   const all = await loadAll();
   const names: Record<string, string> = {};
-  const brands: Record<string, { id: string; email: string; state: string }> = {};
-  for (const b of all.brands) { names[b.id] = b.name; brands[b.name] = { id: b.id, email: b.email, state: (b as { state?: string }).state ?? '' }; }
+  const brands: Record<string, { id: string; email: string; state: string; country: string }> = {};
+  for (const b of all.brands) { names[b.id] = b.name; brands[b.name] = { id: b.id, email: b.email, state: (b as { state?: string }).state ?? '', country: (b as { country?: string }).country ?? '' }; }
   const open = (all.deals as unknown as LiveDeal[])
     .filter(d => !d.dates.cancelled && !d.dates.declined && d.srv.status !== 'cancelled' && d.srv.status !== 'declined');
   const deals = open.filter(d => !d.barter).map(d => toMobile(d, names[d.brandId] ?? 'Brand'));
   const products: MProduct[] = open.filter(d => d.barter).map(d => ({ id: d.id, brandId: d.brandId, brand: names[d.brandId] ?? 'Brand', project: d.project,
     product: d.product, dates: d.dates, terms: { usage: d.usage, usageEnd: d.usageEnd, rev: d.rev, hooks: d.hooks } }));
-  return { today: all.today, region: all.region, regionConfirmed: all.regionConfirmed, timezone: all.timezone, profileId: all.profileId, name: all.fullName || all.email.split('@')[0] || '', email: all.email, deals, products, brands };
+  return { today: all.today, region: all.region, regionConfirmed: all.regionConfirmed, timezone: all.timezone, profileId: all.profileId, taxPct: all.taxPct, name: all.fullName || all.email.split('@')[0] || '', email: all.email, deals, products, brands };
 }
 
 export const mobileActions = {
