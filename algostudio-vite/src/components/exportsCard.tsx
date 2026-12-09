@@ -73,13 +73,23 @@ function ReceiptRow({ r, x, missing }: { r: ExportReceipt; x: ExportsCardVM; mis
 function LutBlock({ x }: { x: ExportsCardVM }) {
   const s = x.summary, l = s.lut;
   const [edit, setEdit] = useState(false), [arn, setArn] = useState(l?.arn || ''), [filed, setFiled] = useState(l?.filedOn || ''), [busy, setBusy] = useState(false);
+  // Removing a LUT is a tax record going away: it takes a second, explicit tap.
+  const [confirm, setConfirm] = useState(false);
   const save = async () => { setBusy(true); const ok = await x.saveLut({ fy_start: s.fy, arn: arn.trim() || null, filed_on: filed || null }); setBusy(false); if (ok) setEdit(false); };
+  if (!edit && l && confirm) return (
+    <div role="alertdialog" aria-label={`Remove the LUT for ${s.label}?`} style={{ ...WARN, display: 'flex', flexDirection: 'column', gap: '10px' }}>
+      <span>Remove the LUT for {s.label}{l.arn ? ` (ARN ${l.arn})` : ''}? Invoices it covered will show as needing a LUT again. Only do this if you entered it by mistake.</span>
+      <span style={{ display: 'flex', gap: '8px' }}>
+        <button type="button" style={{ ...BTN, color: '#B42318', borderColor: '#F0C2BC' }} disabled={busy}
+          onClick={async () => { setBusy(true); await x.deleteLut(s.fy); setBusy(false); setConfirm(false); }}>{busy ? 'Removing…' : 'Yes, remove'}</button>
+        <button type="button" style={BTN} onClick={() => setConfirm(false)}>Cancel</button></span>
+    </div>);
   if (!edit && l) return (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap' }}>
       <span style={{ fontSize: '14px', fontWeight: 700 }}>LUT on file for {s.label}{l.arn ? ` · ARN ${l.arn}` : ''}{l.filedOn ? ` · filed ${x.date(l.filedOn)}` : ' · add the filed date'}</span>
       <span style={{ display: 'flex', gap: '8px' }}>
         <button type="button" style={BTN} onClick={() => { setArn(l.arn || ''); setFiled(l.filedOn || ''); setEdit(true); }}>Edit</button>
-        <button type="button" style={BTN} onClick={() => x.deleteLut(s.fy)}>Remove</button></span>
+        <button type="button" style={BTN} onClick={() => setConfirm(true)}>Remove</button></span>
     </div>);
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
