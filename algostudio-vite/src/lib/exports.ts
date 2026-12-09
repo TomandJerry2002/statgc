@@ -83,16 +83,19 @@ export const lutCovers = (lut: Lut | null | undefined, issuedOn: string) =>
 export function exportInvoice(x: { issue: string; luts: Lut[]; igstOn: boolean; rate: number; currency: string; extra: string; date: (iso: string) => string }) {
   const fy = fyStart(x.issue), lut = x.luts.find(l => l.fy === fy) || null, covered = lutCovers(lut, x.issue);
   const igst = !covered && x.igstOn;
-  const why = lut && !covered ? `Your LUT for ${fyLabel(fy)} was filed on ${x.date(lut.filedOn!)}, after this invoice's date.` : `No LUT on file for ${fyLabel(fy)}.`;
+  // Plain words for a creator who has never heard of a LUT (Phase 4e, rewritten for beginners).
+  const why = lut && !covered
+    ? `Your LUT for ${fyLabel(fy)} was filed on ${x.date(lut.filedOn!)}, after this invoice's date, so it doesn't cover this invoice.`
+    : `You haven't added a LUT for ${fyLabel(fy)}. A LUT (Letter of Undertaking) is a free yearly form on the GST portal that lets you bill brands outside India without GST.`;
   return {
     covered, igst, recordSkip: !covered && !x.igstOn, lutArn: covered ? lut!.arn || '' : '',
     note: { lut: covered, lutArn: covered ? lut!.arn : null, igst, currency: x.currency },
-    // The switch and its warning; null when a LUT covers the invoice.
+    // The choice and its explanation; null when a LUT covers the invoice.
     choice: covered ? null : {
       on: x.igstOn,
       warn: x.igstOn
-        ? `${why} Without one, an export must charge IGST. It adds ${x.extra} to what the brand pays; you can claim the IGST back as a refund, so there's no need to lower your fee to absorb it.`
-        : `${why} This invoice goes out without IGST. FlowGC keeps a record of it and reminds you until the LUT for ${fyLabel(fy)} is entered.`,
+        ? `${why} Without it, GST rules say you add ${x.rate}% IGST (${x.extra} here) to the invoice. You can claim that tax back later as a refund, so you don't need to lower your fee.`
+        : `${why} Only skip IGST if you've already filed your LUT and just haven't added it here. FlowGC will remind you to add it.`,
     },
   };
 }

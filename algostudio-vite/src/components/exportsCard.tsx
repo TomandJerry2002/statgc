@@ -83,7 +83,7 @@ function LutBlock({ x }: { x: ExportsCardVM }) {
     </div>);
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-      {!l ? <span style={WARN}>No LUT on file for {s.label}. Without one, an export invoice must charge IGST. If you've filed it, add it here.</span> : null}
+      {!l ? <span style={WARN}>No LUT on file for {s.label}. A LUT (Letter of Undertaking) is a free form you file once a year on the GST portal (Form GST RFD-11). It lets you bill brands outside India without adding GST. Once filed, enter it here: the ARN is the acknowledgement number the portal gives you.</span> : null}
       <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'flex-end' }}>
         <label style={LBL}>ARN<input value={arn} maxLength={50} placeholder="e.g. AD290426001234X" onChange={e => setArn(e.target.value)} style={IN} /></label>
         <label style={LBL}>Filed on<input type="date" value={filed} max={x.today} onChange={e => setFiled(e.target.value)} style={IN} /></label>
@@ -107,6 +107,7 @@ export function ExportsCard({ x }: { x?: ExportsCardVM | null }) {
           {x.years.map(y => <option key={y} value={y}>{fyLabel(y)}</option>)}</select>
       </div>
       {x.gstReg ? <LutBlock key={s.fy + ':' + (s.lut ? 'y' : 'n')} x={x} /> : null}
+      {needs.length ? <span style={MUTED}>A FIRA (or FIRC) is your bank's certificate that a payment came from abroad. Download it from your bank and keep it for your GST records.</span> : null}
       <span style={MUTED}>{s.receipts.length
         ? `${s.receipts.length} foreign payment${s.receipts.length === 1 ? '' : 's'} in ${s.label} · ₹${Math.round(s.creditedInr).toLocaleString('en-IN')} credited · fees ₹${Math.round(s.feesInr).toLocaleString('en-IN')}`
         : `No foreign payments recorded in ${s.label}.`}</span>

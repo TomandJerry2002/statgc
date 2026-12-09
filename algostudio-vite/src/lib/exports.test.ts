@@ -81,16 +81,16 @@ describe('export invoice (Phase 4e)', () => {
   it('no LUT: IGST by default with the refund note; switched off, the invoice is recorded', () => {
     const on = exportInvoice({ ...base, issue: '2026-06-01', luts: [], igstOn: true });
     expect(on).toMatchObject({ covered: false, igst: true, recordSkip: false, note: { igst: true, currency: 'USD' } });
-    expect(on.choice!.warn).toContain('adds $180 to what the brand pays');
-    expect(on.choice!.warn).toContain('claim the IGST back as a refund');
+    expect(on.choice!.warn).toContain('add 18% IGST ($180 here)');
+    expect(on.choice!.warn).toContain('claim that tax back later as a refund');
     const off = exportInvoice({ ...base, issue: '2026-06-01', luts: [], igstOn: false });
     expect(off).toMatchObject({ igst: false, recordSkip: true });
-    expect(off.choice!.warn).toContain('reminds you until the LUT for FY 2026–27 is entered');
+    expect(off.choice!.warn).toContain("Only skip IGST if you've already filed your LUT");
   });
   it('a LUT filed after the invoice date does not cover it, and says so', () => {
     const e = exportInvoice({ ...base, issue: '2026-04-20', luts: [{ fy: 2026, filedOn: '2026-05-01' }], igstOn: true });
     expect(e).toMatchObject({ covered: false, igst: true });
-    expect(e.choice!.warn).toContain('filed on 2026-05-01, after this invoice');
+    expect(e.choice!.warn).toContain("filed on 2026-05-01, after this invoice's date, so it doesn't cover");
   });
   it('a LUT for another year does not count', () => {
     expect(exportInvoice({ ...base, issue: '2027-04-02', luts: [{ fy: 2026 }], igstOn: true }).covered).toBe(false);

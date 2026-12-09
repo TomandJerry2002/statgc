@@ -4,7 +4,7 @@ import React from 'react';
 import { DCLogic, DCHost, sty, T, S, L, R, hostPos, XImport } from '@/dc/runtime';
 import { supabase } from '@/lib/supabase';
 import { Loader } from '@/lib/auth';
-import { getMyProfile, updateGstRate } from '@/data/profile';
+import { getMyProfile } from '@/data/profile';
 import { listLuts, addSkip } from '@/data/exports';
 import { exportInvoice, inrEquivalent, rbiRate } from '@/lib/exports';
 import { dealForInvoice } from '@/data/invoice';
@@ -17,7 +17,7 @@ import { listBrands } from '@/data/brands';
 import { fieldErrors, billingPatch, brandPatch, readSignature, mergeDetails, pendingLeftovers, applyLeftovers, sendErrors, toggleMethod } from '@/lib/invoiceFields';
 import BrowserCopyNote from '@/components/BrowserCopyNote';
 import { downloadInvoicePdf, pdfName, preloadInvoicePdf } from '@/lib/invoicePdf';
-import { asRegion, isUS, newDealCurrency, setShownRegion, shownRegion, US_PAYOUTS, US_PAYOUT_KEYS, INVOICE_DEFAULTS, usesIndianTax, usPayoutErrors, COUNTRIES, brandCountryShown, stateForCountry, LUT_NOTE, extraTermsKey, dealExtrasFor } from '@/lib/region';
+import { asRegion, isUS, newDealCurrency, setShownRegion, shownRegion, US_PAYOUTS, US_PAYOUT_KEYS, INVOICE_DEFAULTS, usesIndianTax, usPayoutErrors, COUNTRIES, brandCountryShown, stateForCountry, extraTermsKey, dealExtrasFor } from '@/lib/region';
 // Payment terms → days after the issue date (lib/dealTerms.ts uses the same values).
 const DUE_DAYS = { net15: 15, net30: 30, net45: 45, net60: 60 };
 const DUE_SUB = { receipt: 'On receipt', net15: 'Net 15', net30: 'Net 30', net45: 'Net 45', net60: 'Net 60', custom: '' };
@@ -333,7 +333,7 @@ class Component extends DCLogic {
     if (errs.length) return 'Fix the highlighted fields first: ' + errs[0];
     if (taxMode({ registered: indianTax() && !!S.me.gstReg, creatorState: S.me.state, brandState: S.to.state }) === 'unknown')
       return "Pick your state and the brand's state so GST can be worked out.";
-    if (this.build(S).needsInr && !rbiRate(S.rbiRate)) return 'Add the RBI reference rate for the invoice date, so the invoice shows the IGST in rupees.';
+    if (this.build(S).needsInr && !rbiRate(S.rbiRate)) return 'Add the ' + S.cur + ' to rupee rate under Bill to, so the invoice can show the tax in rupees.';
     return '';
   }
   // The invoice keeps its number for good: taken from the account the first time it's downloaded or emailed.
@@ -428,11 +428,7 @@ class Component extends DCLogic {
         { label: 'GST', kind: 'seg', value: !!S.me.gstReg, options: [[false, 'Not registered'], [true, 'Registered']], span: 'auto',
           pick: v => this.setState(s => ({ me: { ...s.me, gstReg: v } })), hint: S.me.gstReg ? B.rate + '% GST is added to the invoice' : 'The invoice says "Not registered under GST"' },
         ...(S.me.gstReg ? [F('me', 'gstin', 'GSTIN', '27ABCDE1234F1Z5', 'auto', '', { on: this.onGstin('me') })] : []),
-        // GST rate (migration 21), saved to the account after typing pauses.
-        ...(S.me.gstReg && live ? [{ label: 'GST rate (%)', value: S.gstRate, ph: '18', span: 'auto', im: 'decimal', err: Number(S.gstRate) > 0 && Number(S.gstRate) <= 40 ? '' : 'Between 0 and 40',
-          on: e => { const v = e.target.value.replace(/[^d.]/g, '').slice(0, 5); this.setState({ gstRate: v }); const n = Number(v);
-            if (this._profileId && n > 0 && n <= 40) { clearTimeout(this._gr); this._gr = setTimeout(() => updateGstRate(this._profileId, n).then(() => { this._gstRate = n; }, e2 => { console.error(e2); this.note("Couldn't save the GST rate."); }), 800); } },
-          hint: 'Most creator and advertising services are 18%. Confirm with your CA.' }] : []),
+
         F('me', 'sac', 'SAC code', 'e.g. ' + SAC_SUGGESTION, 'auto', '', { im: 'numeric', hint: 'Optional. Confirm the right code with your CA' })] : []),
         ...(live ? [{ label: 'Invoice number prefix', value: S.prefix, ph: 'INV', span: 'auto', err: errs.prefix || '',
           on: e => this.setState({ prefix: e.target.value.replace(/[^A-Za-z0-9]/g, '').slice(0, 5) }), hint: isUS() ? `Numbers look like ${(S.prefix || 'INV')}-${(S.issue || '2026').slice(0, 4)}-001` : `Numbers look like ${(S.prefix || 'INV')}/26-27/001` }] : []),
@@ -446,14 +442,14 @@ class Component extends DCLogic {
         F('to', 'state', 'State', '', 'auto', '', { kind: 'select', options: [...STATES, [OUTSIDE_INDIA, 'Outside India']], ph: 'Select state', err: S.me.gstReg && !S.to.state ? 'Needed to work out GST' : '' })] : []),
         ...(brandCountryShown({ region: shownRegion(), showExtraTerms: readExtras(this._profileId), brandState: S.to.state, brandCountry: S.to.country })
           ? [F('to', 'country', 'Country', '', 'auto', '', { kind: 'select', options: COUNTRIES, ph: 'Not set', on: this.onCountry,
-              hint: tax && S.me.gstReg && S.to.country && S.to.country !== 'IN' ? LUT_NOTE : '' })] : []),
+              hint: '' })] : []),
         F('to', 'address', 'Billing address', '', '1 / -1'),
         // Export without a LUT covering the date (Phase 4e): IGST on by default, with what it means and a way to add the LUT.
-        ...(B.ex && B.ex.choice ? [{ label: 'IGST on this export', kind: 'seg', value: B.ex.choice.on, options: [[true, 'Charge IGST ' + B.rate + '%'], [false, "Don't charge"]], span: '1 / -1',
-          pick: v => this.setState({ igstOn: v }), warn: B.ex.choice.warn, link: live ? { href: (split ? '' : '/app') + '/money', label: 'Add LUT' } : null }] : []),
-        ...(B.needsInr ? [{ label: 'RBI reference rate (₹ per ' + S.cur + ', ' + fd(S.issue) + ')', value: S.rbiRate || '', ph: 'e.g. 84.1234', span: 'auto', im: 'decimal',
-          on: e => this.setState({ rbiRate: e.target.value.replace(/[^\d.]/g, '').slice(0, 10) }), err: rbiRate(S.rbiRate) ? '' : 'Needed for the rupee amounts on the invoice',
-          hint: 'The RBI reference rate for the invoice date. The invoice shows the taxable value and IGST in rupees at this rate; confirm with your CA.' }] : []),
+        ...(B.ex && B.ex.choice ? [{ label: 'Tax on this export', kind: 'seg', value: B.ex.choice.on, options: [[true, 'Add ' + B.rate + '% IGST (recommended)'], [false, "Don't add IGST"]], span: '1 / -1',
+          pick: v => this.setState({ igstOn: v }), warn: B.ex.choice.warn, link: live ? { href: (split ? '' : '/app') + '/money', label: 'Add your LUT' } : null }] : []),
+        ...(B.needsInr ? [{ label: '1 ' + S.cur + ' in rupees on ' + fd(S.issue), value: S.rbiRate || '', ph: 'e.g. 84.12', span: 'auto', im: 'decimal',
+          on: e => this.setState({ rbiRate: e.target.value.replace(/[^\d.]/g, '').slice(0, 10) }), err: rbiRate(S.rbiRate) ? '' : 'Needed to show the tax in rupees',
+          hint: 'GST has to be shown in rupees. Use the RBI reference rate for this date (rbi.org.in, Reference Rate), for example 84.12.' }] : []),
         ...(vis.poNumber ? [F('to', 'po', 'PO number', "The brand's purchase order, if they gave one", 'auto')] : [])
       ] }
     ];

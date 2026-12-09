@@ -10,7 +10,6 @@ import { EstTaxCard, NecBadge, K1099Note, TaxFormField, CountrySelect } from '@/
 import { ExportsCard } from '@/components/exportsCard';
 import { exportSummary, exportYears, isForeign, exportInvoice, inrEquivalent, rbiRate } from '@/lib/exports';
 import { addSkip } from '@/data/exports';
-import { updateGstRate } from '@/data/profile';
 import { estTaxCard, k1099Note, necBadges, receiptsOf, taxFormField, taxFormBadge } from '@/lib/tax';
 import { signOut, Loader } from '@/lib/auth';
 import { userMessage } from '@/data/errors';
@@ -22,7 +21,7 @@ import BrowserCopyNote from '@/components/BrowserCopyNote';
 import { downloadInvoicePdf, pdfName, preloadInvoicePdf } from '@/lib/invoicePdf';
 import { confetti as fireConfetti } from '@/features/confetti';
 import VaultSeal, { vaultText, VAULT_CLOSE_MS } from '@/features/VaultSeal';
-import { isUS, shownRegion, shownTimeZone, setShownRegion, REGIONS, REGION_CHOICES, newDealCurrency, switchRegion, guessRegion, US_PAYOUTS, INVOICE_DEFAULTS, usesIndianTax, usPayoutErrors, barterCurrency, COUNTRIES, brandCountryShown, stateForCountry, LUT_NOTE, extraTermsKey, dealExtrasFor } from '@/lib/region';
+import { isUS, shownRegion, shownTimeZone, setShownRegion, REGIONS, REGION_CHOICES, newDealCurrency, switchRegion, guessRegion, US_PAYOUTS, INVOICE_DEFAULTS, usesIndianTax, usPayoutErrors, barterCurrency, COUNTRIES, brandCountryShown, stateForCountry, extraTermsKey, dealExtrasFor } from '@/lib/region';
 const readExtras = id => { try { return localStorage.getItem(extraTermsKey(id)) === '1'; } catch (_) { return false; } };
 import { usMoney, usDate, usDateShort, usDateLong } from '@/lib/format';
 import RegionAsk from '@/components/RegionAsk';
@@ -584,7 +583,7 @@ class Component extends DCLogic {
       const list = sendErrors(errs, tax, usErrs);
       if (list.length) return 'Fix the highlighted fields first: ' + list[0];
       if (mode === 'unknown') return "Pick your state and the brand's state so GST can be worked out.";
-      if (needsInr && !rbiRate(I.rbiRate)) return 'Add the RBI reference rate for today, so the invoice shows the IGST in rupees.';
+      if (needsInr && !rbiRate(I.rbiRate)) return 'Add the ' + cur + ' to rupee rate on the Brand step, so the invoice can show the tax in rupees.';
       return '';
     };
     // Download PDF, Email brand (Gmail) or another mail app: check, take the number, then act.
@@ -620,23 +619,19 @@ class Component extends DCLogic {
       F('State', I.state, setI('state'), { kind: 'select', options: [...STATES, [OUTSIDE_INDIA, 'Outside India']], ph: 'Select state', err: me.gstReg && !I.state ? 'Needed to work out GST' : '' })]),
       ...(brandCountryShown({ region: shownRegion(), showExtraTerms: readExtras(this.uid), brandState: I.state, brandCountry: I.country })
         ? [F('Country', I.country || '', e => { const c = e.target.value, st = stateForCountry(shownRegion(), c, I.state); this.setInv({ country: c, ...(st ? { state: st } : {}) }); },
-            { kind: 'select', options: COUNTRIES, ph: 'Not set', hint: tax && me.gstReg && I.country && I.country !== 'IN' ? LUT_NOTE : '' })] : []),
+            { kind: 'select', options: COUNTRIES, ph: 'Not set' })] : []),
       // Export without a LUT covering today (Phase 4e): IGST on by default, what it means, and a way to add the LUT.
-      ...(ex && ex.choice ? [{ label: 'IGST on this export', kind: 'seg', value: ex.choice.on, options: [[true, 'Charge IGST ' + rate + '%'], [false, "Don't charge"]],
+      ...(ex && ex.choice ? [{ label: 'Tax on this export', kind: 'seg', value: ex.choice.on, options: [[true, 'Add ' + rate + '% IGST (recommended)'], [false, "Don't add IGST"]],
         pick: v => this.setInv({ igstOn: v }), warn: ex.choice.warn,
-        link: this.props.live ? { label: 'Add LUT', go: () => { this.setState(s => ({ inv: null, invDraft: s.inv, tab: 'home', stack: [] })); this.say('Invoice saved as draft. Add the LUT in Exports.'); } } : null }] : []),
-      ...(needsInr ? [F('RBI reference rate (₹ per ' + cur + ', ' + fdateL(iso(now)) + ')', I.rbiRate || '', e => this.setInv({ rbiRate: e.target.value.replace(/[^\d.]/g, '').slice(0, 10) }),
-        { ph: 'e.g. 84.1234', im: 'decimal', err: rbiRate(I.rbiRate) ? '' : 'Needed for the rupee amounts on the invoice', hint: 'The RBI reference rate for the invoice date. The invoice shows the taxable value and IGST in rupees at this rate; confirm with your CA.' })] : [])
+        link: this.props.live ? { label: 'Add your LUT', go: () => { this.setState(s => ({ inv: null, invDraft: s.inv, tab: 'home', stack: [] })); this.say('Invoice saved as draft. Add the LUT in Exports.'); } } : null }] : []),
+      ...(needsInr ? [F('1 ' + cur + ' in rupees on ' + fdateL(iso(now)), I.rbiRate || '', e => this.setInv({ rbiRate: e.target.value.replace(/[^\d.]/g, '').slice(0, 10) }),
+        { ph: 'e.g. 84.12', im: 'decimal', err: rbiRate(I.rbiRate) ? '' : 'Needed to show the tax in rupees', hint: 'GST has to be shown in rupees. Use the RBI reference rate for this date (rbi.org.in, Reference Rate), for example 84.12.' })] : [])
     ];
     const meFields = [
       F('Your address', me.address, setMe('address')),
       ...(!tax ? [] : [F('Your state', me.state, setMe('state'), { kind: 'select', options: STATES, ph: 'Select your state', err: me.gstReg && !me.state ? 'Needed to work out GST' : '' }),
       F('PAN', me.pan, e => this.setState(s => ({ me: { ...s.me, pan: tidy.code(e.target.value).slice(0, 10) } })), { ph: 'ABCDE1234F', err: errs['me.pan'] || '', hint: "Printed for the brand's TDS" }),
       { label: 'GST', kind: 'seg', value: !!me.gstReg, options: [[false, 'Not registered'], [true, 'Registered']], pick: v => this.setState(s => ({ me: { ...s.me, gstReg: v } })) },
-      // GST rate (migration 21), saved to the account after typing pauses.
-      ...(me.gstReg && this.props.live ? [F('GST rate (%)', S.gstRateTxt ?? String(S.gstRate || 18), e => { const v = e.target.value.replace(/[^d.]/g, '').slice(0, 5), n = Number(v);
-        this.setState({ gstRateTxt: v }); if (this.uid && n > 0 && n <= 40) this.later('gr', () => updateGstRate(this.uid, n).then(() => this.setState({ gstRate: n }))); },
-        { im: 'decimal', err: Number(S.gstRateTxt ?? S.gstRate ?? 18) > 0 && Number(S.gstRateTxt ?? S.gstRate ?? 18) <= 40 ? '' : 'Between 0 and 40', hint: 'Most creator and advertising services are 18%. Confirm with your CA.' })] : []),
       ...(me.gstReg ? [F('GSTIN', me.gstin, e => { const v = tidy.code(e.target.value).slice(0, 15), st = gstinState(v); this.setState(s => ({ me: { ...s.me, gstin: v, ...(st ? { state: st } : {}), ...(st && !s.me.pan ? { pan: v.slice(2, 12) } : {}) } })); }, { ph: '27ABCDE1234F1Z5', err: errs['me.gstin'] || '' })] : [])])
     ];
     return { on: true, no, stepNum: step + 1, title: TITLES[step], s0: step === 0, s1: step === 1, s2: step === 2, s3: step === 3, brand: I.brand, email: I.email, brandShow: (I.legal || '').trim() || I.brand || 'Brand', total: money(tot.due, cur), dueShow, dated: fdateY(iso(now)), items, methods, picked,
