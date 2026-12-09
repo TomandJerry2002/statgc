@@ -11,7 +11,8 @@ import { isMissingColumn } from '@/data/errors';
 import { listBrands, createBrand, updateBrand, deleteBrand } from '@/data/brands';
 import { listDeals, listWaitingDeals, createDeal, updateDeal, deleteDeal, previewStatus, BARTER_PR, type DealInput } from '@/data/deals';
 import { listPayments, createPayment, setDisputed, setWrittenOff } from '@/data/payments';
-import { listReceipts, createReceipt, deleteReceipt, signedUrls, signedUrl, checkScreenshot } from '@/data/receipts';
+import { listReceipts, createReceipt, deleteReceipt, signedUrls, signedUrl, checkScreenshot, updateReceiptExport, type ExportFields } from '@/data/receipts';
+import { listLuts, saveLut, deleteLut, listSkips } from '@/data/exports';
 import { moneySummary, countOwedPayments } from '@/data/money';
 import { insightsSummary } from '@/data/insights';
 import { listPosts, createPost, updatePost, deletePost, markPosted, type Post, type PostInput } from '@/data/posts';
@@ -75,10 +76,13 @@ export async function loadAll() {
     // and the calendar says so instead of the whole app failing (null = unavailable).
     listPosts().catch(() => null),
   ]);
+  // LUTs and skipped-IGST records (migration 21) are optional extras: if they fail (already logged), show none.
+  const [luts, skips] = await Promise.all([listLuts().catch(() => []), listSkips().catch(() => [])]);
 
   const receiptsBy: Record<string, object[]> = {};
   for (const r of receipts) {
-    (receiptsBy[r.payment_id] ??= []).push({ id: r.id, amount: r.amount_received, date: r.received_on, method: r.method ?? '', utr: r.utr ?? '', shot: r.screenshot_path ? { path: r.screenshot_path, name: '', url: '' } : null });
+    (receiptsBy[r.payment_id] ??= []).push({ id: r.id, amount: r.amount_received, date: r.received_on, method: r.method ?? '', utr: r.utr ?? '', shot: r.screenshot_path ? { path: r.screenshot_path, name: '', url: '' } : null,
+      fira: r.fira_received_on ?? '', fees: r.fees, feesCurrency: r.fees_currency ?? '', creditedInr: r.credited_inr });
   }
   const paymentsBy: Record<string, object[]> = {};
   for (const p of payments) {
@@ -101,8 +105,10 @@ export async function loadAll() {
     gstReg: !!profile?.gst_registered,
     fullName: profile?.full_name ?? '',
     taxPct: profile?.tax_set_aside_pct ?? 20,
+    /** GST rate in % (migration 21, default 18). */
+    gstRate: profile?.gst_rate ?? 18,
     email: session.data.session?.user.email ?? '',
-    brands: brands.map(b => ({ id: b.id, name: b.name, phone: b.phone ?? '', email: b.email ?? '', instagram: b.instagram ?? '', state: b.state ?? '', country: (b as { country?: string | null }).country ?? '' })),
+    brands: brands.map(b => ({ id: b.id, name: b.name, phone: b.phone ?? '', email: b.email ?? '', instagram: b.instagram ?? '', state: b.state ?? '', country: (b as { country?: string | null }).country ?? '', taxForm: b.tax_form ?? '', taxFormOn: b.tax_form_signed_on ?? '' })),
     deals: deals.filter(d => d.id).map(d => ({
       id: d.id!, brandId: d.brand_id, project: d.project_name ?? '', currency: d.currency ?? 'INR', amount: d.offer_amount,
       barter: d.deal_type === BARTER_PR,
@@ -119,6 +125,8 @@ export async function loadAll() {
     owedCount: countOwedPayments(payments, deals),
     insights,
     posts: posts ? posts.map(toUIPost) : null,
+    luts: luts.map(l => ({ fy: l.fy_start, arn: l.arn ?? '', filedOn: l.filed_on ?? '' })),
+    skips: skips.map(k => ({ invoice: k.invoice_number, issuedOn: k.issued_on, fy: k.fy_start, billedTo: k.billed_to ?? '' })),
   };
 }
 
@@ -172,16 +180,20 @@ export const actions = {
     updateDeal(dealId, key === 'offerSent' ? { offer_sent_on: today } : { offer_reminded_on: today }),
   addPayment: (x: { dealId: string; currency: string; label: string; amount: number; dueDate: string }) =>
     createPayment({ deal_id: x.dealId, currency: x.currency, label: x.label, amount: x.amount, due_date: x.dueDate || null }),
-  addReceipt: (x: { paymentId: string; amount: number; date: string; method: string; utr: string; file: File | null }) =>
-    createReceipt({ payment_id: x.paymentId, amount_received: x.amount, received_on: x.date, method: x.method || null, utr: x.utr }, x.file),
+  addReceipt: (x: { paymentId: string; amount: number; date: string; method: string; utr: string; file: File | null; exp?: Partial<ExportFields> }) =>
+    createReceipt({ payment_id: x.paymentId, amount_received: x.amount, received_on: x.date, method: x.method || null, utr: x.utr, ...(x.exp || {}) }, x.file),
+  /** FIRA, fees and rupees credited on a receipt that already exists (migration 21). */
+  setReceiptExport: (id: string, x: Partial<ExportFields>) => updateReceiptExport(id, x),
+  saveLut: (x: { fy_start: number; arn?: string | null; filed_on?: string | null }) => saveLut(x),
+  deleteLut: (fy: number) => deleteLut(fy),
   deleteReceipt,
   signedUrls,
   signedUrl,
   checkScreenshot,
-  addBrand: async (x: { name: string; phone: string; email: string; instagram: string; state?: string; country?: string }) =>
-    (await createBrand({ name: x.name, phone: x.phone || null, email: x.email || null, instagram: x.instagram || null, state: x.state || null, country: x.country || null })).id,
+  addBrand: async (x: { name: string; phone: string; email: string; instagram: string; state?: string; country?: string; tax_form?: string | null; tax_form_signed_on?: string | null }) =>
+    (await createBrand({ name: x.name, phone: x.phone || null, email: x.email || null, instagram: x.instagram || null, state: x.state || null, country: x.country || null, tax_form: x.tax_form || null, tax_form_signed_on: x.tax_form_signed_on || null })).id,
   /** Only the fields passed are written (see updateBrand). */
-  editBrand: (id: string, x: { name?: string; phone?: string; email?: string; instagram?: string; state?: string; country?: string }) => updateBrand(id, x),
+  editBrand: (id: string, x: { name?: string; phone?: string; email?: string; instagram?: string; state?: string; country?: string; tax_form?: string | null; tax_form_signed_on?: string | null }) => updateBrand(id, x),
   deleteBrand,
   setDisputed,
   setWrittenOff,

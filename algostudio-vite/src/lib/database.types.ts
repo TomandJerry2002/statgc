@@ -28,6 +28,8 @@ export type Database = {
           name: string
           phone: string | null
           state: string | null
+          tax_form: string | null
+          tax_form_signed_on: string | null
           updated_at: string
           upi_id: string | null
           user_id: string
@@ -46,6 +48,8 @@ export type Database = {
           name: string
           phone?: string | null
           state?: string | null
+          tax_form?: string | null
+          tax_form_signed_on?: string | null
           updated_at?: string
           upi_id?: string | null
           user_id?: string
@@ -63,6 +67,8 @@ export type Database = {
           name?: string
           phone?: string | null
           state?: string | null
+          tax_form?: string | null
+          tax_form_signed_on?: string | null
           updated_at?: string
           upi_id?: string | null
           user_id?: string
@@ -210,6 +216,83 @@ export type Database = {
           },
         ]
       }
+      gst_luts: {
+        Row: {
+          arn: string | null
+          created_at: string
+          filed_on: string | null
+          fy_start: number
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          arn?: string | null
+          created_at?: string
+          filed_on?: string | null
+          fy_start: number
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          arn?: string | null
+          created_at?: string
+          filed_on?: string | null
+          fy_start?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      igst_skips: {
+        Row: {
+          billed_to: string | null
+          created_at: string
+          deal_id: string | null
+          fy_start: number | null
+          id: string
+          invoice_number: string
+          issued_on: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          billed_to?: string | null
+          created_at?: string
+          deal_id?: string | null
+          fy_start?: never
+          id?: string
+          invoice_number: string
+          issued_on: string
+          user_id?: string
+        }
+        Update: {
+          billed_to?: string | null
+          created_at?: string
+          deal_id?: string | null
+          fy_start?: never
+          id?: string
+          invoice_number?: string
+          issued_on?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "igst_skips_deal_fkey"
+            columns: ["deal_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "deals"
+            referencedColumns: ["id", "user_id"]
+          },
+          {
+            foreignKeyName: "igst_skips_deal_fkey"
+            columns: ["deal_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "deals_with_status"
+            referencedColumns: ["id", "user_id"]
+          },
+        ]
+      }
       invoice_counters: {
         Row: {
           fy_start: number
@@ -258,6 +341,10 @@ export type Database = {
         Row: {
           amount_received: number
           created_at: string
+          credited_inr: number | null
+          fees: number | null
+          fees_currency: string | null
+          fira_received_on: string | null
           id: string
           method: string | null
           payment_id: string
@@ -271,6 +358,10 @@ export type Database = {
         Insert: {
           amount_received: number
           created_at?: string
+          credited_inr?: number | null
+          fees?: number | null
+          fees_currency?: string | null
+          fira_received_on?: string | null
           id?: string
           method?: string | null
           payment_id: string
@@ -283,6 +374,10 @@ export type Database = {
         Update: {
           amount_received?: number
           created_at?: string
+          credited_inr?: number | null
+          fees?: number | null
+          fees_currency?: string | null
+          fira_received_on?: string | null
           id?: string
           method?: string | null
           payment_id?: string
@@ -379,6 +474,7 @@ export type Database = {
           billing_saved_at: string | null
           created_at: string
           full_name: string | null
+          gst_rate: number
           gst_registered: boolean
           gstin: string | null
           id: string
@@ -405,6 +501,7 @@ export type Database = {
           billing_saved_at?: string | null
           created_at?: string
           full_name?: string | null
+          gst_rate?: number
           gst_registered?: boolean
           gstin?: string | null
           id: string
@@ -430,6 +527,7 @@ export type Database = {
           billing_saved_at?: string | null
           created_at?: string
           full_name?: string | null
+          gst_rate?: number
           gst_registered?: boolean
           gstin?: string | null
           id?: string

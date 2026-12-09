@@ -4,7 +4,7 @@ import { fail } from './errors';
 
 export type Brand = Tables<'brands'>;
 /** What the app may send. user_id is set by the database (default auth.uid()). */
-export type BrandInput = Pick<TablesInsert<'brands'>, 'name' | 'phone' | 'email' | 'instagram' | 'state' | 'country'>;
+export type BrandInput = Pick<TablesInsert<'brands'>, 'name' | 'phone' | 'email' | 'instagram' | 'state' | 'country' | 'tax_form' | 'tax_form_signed_on'>;
 
 /** Instagram handles are stored without the leading @ or profile URL. */
 export const cleanInstagram = (v: string | null | undefined) =>
@@ -19,6 +19,10 @@ const toRow = (input: Partial<BrandInput>) => {
   // Billing state (GST code, migration 15) and country (migration 19): only sent when passed.
   if ('state' in input) row.state = input.state || null;
   if ('country' in input) row.country = (input.country || '').toUpperCase() || null;
+  // W-9 / W-8BEN and the date it was signed (migration 21). A date without a form is dropped (the database refuses it).
+  if ('tax_form' in input) row.tax_form = input.tax_form || null;
+  if ('tax_form_signed_on' in input) row.tax_form_signed_on = input.tax_form_signed_on || null;
+  if ('tax_form' in row && !row.tax_form) row.tax_form_signed_on = null;
   return row;
 };
 /** Inserts leave out an empty Instagram (the column default is null anyway). */
@@ -27,6 +31,7 @@ const toInsert = (input: BrandInput) => {
   if (!row.instagram) delete row.instagram;
   if (!row.country) delete row.country;
   if (!row.state) delete row.state;
+  if (!row.tax_form) { delete row.tax_form; delete row.tax_form_signed_on; }
   return row as BrandInput;
 };
 
