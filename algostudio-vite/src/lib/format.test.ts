@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayHeading, fmtTime, inr, usDate, usDateLong, usDateShort, usMoney } from '@/lib/format';
+import { dayHeading, firstWord, greeting, fmtTime, inr, usDate, usDateLong, usDateShort, usMoney } from '@/lib/format';
 import { todayIn } from '@/lib/dates';
 
 describe('US formats', () => {
@@ -58,5 +58,23 @@ describe('Home header date', () => {
   it('reads the date as a calendar day, so no time zone can shift it', () => {
     expect(dayHeading('2027-01-01')).toBe('Friday, 1 January 2027');
     expect(dayHeading('2027-01-01', true)).toBe('Friday, January 1, 2027');
+  });
+});
+
+describe('Home greeting', () => {
+  it('first name splits on spaces, not on the letter s', () => {
+    expect(firstWord('James Smith')).toBe('James');
+    expect(firstWord('Sam Rao')).toBe('Sam');
+    expect(firstWord('Asha  Rao')).toBe('Asha');
+    expect(firstWord('  ')).toBe('there');
+    expect(firstWord(null)).toBe('there');
+  });
+  it("follows the hour in the creator's time zone", () => {
+    const at = (iso: string) => new Date(iso);
+    expect(greeting(at('2026-12-09T03:00:00Z'), 'Asia/Kolkata')).toBe('Good morning');    // 08:30 IST
+    expect(greeting(at('2026-12-09T08:00:00Z'), 'Asia/Kolkata')).toBe('Good afternoon');  // 13:30 IST
+    expect(greeting(at('2026-12-09T15:30:00Z'), 'Asia/Kolkata')).toBe('Good evening');    // 21:00 IST
+    expect(greeting(at('2026-12-09T15:30:00Z'), 'America/New_York')).toBe('Good morning'); // 10:30 ET
+    expect(greeting(at('2026-12-09T22:00:00Z'), 'Asia/Kolkata')).toBe('Good evening');    // 03:30 IST
   });
 });

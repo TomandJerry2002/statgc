@@ -65,3 +65,11 @@ export const initials = (s: string) => s.split(/\s+/).map(w => w[0]).join('').sl
 export const todayISO = () => new Date().toISOString().slice(0, 10);
 export const daysFrom = (iso: string) => Math.round((Date.parse(iso) - Date.parse(todayISO())) / DAY);
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
+
+/** Home greeting by the hour in the creator's time zone: morning 5–11, afternoon 12–16, evening otherwise. */
+export const greeting = (now: Date, timeZone: string) => {
+  const h = Number(new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', hourCycle: 'h23' }).format(now));
+  return h >= 5 && h < 12 ? 'Good morning' : h >= 12 && h < 17 ? 'Good afternoon' : 'Good evening';
+};
+/** First name for greetings: the first word, split on spaces (never on a letter). */
+export const firstWord = (name: string | null | undefined, fallback = 'there') => (name || '').trim().split(/\s+/)[0] || fallback;
