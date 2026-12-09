@@ -8,7 +8,17 @@ export type Receipt = Tables<'payment_receipts'>;
  * always sent from the app (the user's local date), never left to the
  * database default. screenshot_path is set by createReceipt after upload.
  */
-export type ReceiptInput = Pick<TablesInsert<'payment_receipts'>, 'payment_id' | 'amount_received' | 'method' | 'utr'> & { received_on: string };
+export type ReceiptInput = Pick<TablesInsert<'payment_receipts'>, 'payment_id' | 'amount_received' | 'method' | 'utr'> & { received_on: string } & Partial<ExportFields>;
+/** Foreign payments to India creators (migration 21): FIRA date, itemised fees with their currency, rupees credited. */
+export type ExportFields = Pick<TablesInsert<'payment_receipts'>, 'fira_received_on' | 'fees' | 'fees_currency' | 'credited_inr'>;
+/** Fees and their currency go together (the database refuses one without the other). */
+const exportRow = (x: Partial<ExportFields>) => {
+  const row: Partial<ExportFields> = {};
+  if ('fira_received_on' in x) row.fira_received_on = x.fira_received_on || null;
+  if ('credited_inr' in x) row.credited_inr = x.credited_inr || null;
+  if ('fees' in x || 'fees_currency' in x) { const has = x.fees != null && !!x.fees_currency; row.fees = has ? x.fees : null; row.fees_currency = has ? x.fees_currency : null; }
+  return row;
+};
 type ReceiptRow = ReceiptInput & Pick<TablesInsert<'payment_receipts'>, 'screenshot_path'>;
 
 /** Private bucket; policies only allow paths under <auth.uid()>/. */
@@ -55,6 +65,7 @@ export async function createReceipt(input: ReceiptInput, screenshot?: File | nul
     method: input.method ?? null,
     utr: input.utr || null,
     screenshot_path,
+    ...exportRow(input),
   };
   const { error } = await supabase().from('payment_receipts').insert(row);
   if (error) {
@@ -99,4 +110,10 @@ export async function signedUrl(path: string): Promise<string> {
   const { data, error } = await supabase().storage.from(BUCKET).createSignedUrl(path, 60);
   if (error) failStorage(error);
   return data.signedUrl;
+}
+
+/** FIRA, fees and rupees credited on an existing receipt (they usually arrive days after the payment). Only the keys passed are written. */
+export async function updateReceiptExport(id: string, patch: Partial<ExportFields>): Promise<void> {
+  const { error } = await supabase().from('payment_receipts').update(exportRow(patch)).eq('id', id);
+  if (error) fail(error);
 }

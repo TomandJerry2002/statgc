@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest';
+import { effectiveRate, exportSummary, exportYears, feesInInr, isForeign, lutCovers, type ExportReceipt } from '@/lib/exports';
+
+const r = (id: string, date: string, amount: number, extra: Partial<ExportReceipt> = {}): ExportReceipt =>
+  ({ id, date, amount, currency: 'USD', brand: 'Acme', project: 'Reel', ...extra });
+
+describe('foreign receipts', () => {
+  it('foreign = not in rupees, or the brand is outside India', () => {
+    expect(isForeign({ currency: 'USD' })).toBe(true);
+    expect(isForeign({ currency: 'INR', brandCountry: 'US' })).toBe(true);
+    expect(isForeign({ currency: 'INR', brandState: '96' })).toBe(true);
+    expect(isForeign({ currency: 'INR', brandCountry: 'IN', brandState: '27' })).toBe(false);
+    expect(isForeign({ currency: 'INR' })).toBe(false);
+  });
+  it('effective rate from INR credited; none for rupee deals or without it', () => {
+    expect(effectiveRate(1000, 'USD', 83250)).toBe(83.25);
+    // A $10 fee taken before conversion: only $990 was converted.
+    expect(effectiveRate(1000, 'USD', 83250, 10, 'USD')).toBeCloseTo(84.0909, 4);
+    // Fees in rupees come off after conversion: the rate uses the full amount.
+    expect(effectiveRate(1000, 'USD', 83250, 450, 'INR')).toBe(83.25);
+    expect(effectiveRate(1000, 'USD', null)).toBeNull();
+    expect(effectiveRate(1000, 'INR', 1000)).toBeNull();
+  });
+  it('fees: INR as is, deal currency at that payment\'s rate, otherwise not convertible yet', () => {
+    expect(feesInInr({ amount: 1000, currency: 'USD', fees: 450, feesCurrency: 'INR' })).toBe(450);
+    expect(feesInInr({ amount: 1000, currency: 'USD', fees: 10, feesCurrency: 'USD', creditedInr: 83250 })).toBeCloseTo(840.91, 2);   // $10 × (83,250 ÷ 990)
+    expect(feesInInr({ amount: 1000, currency: 'USD', fees: 10, feesCurrency: 'USD' })).toBeNull();
+    expect(feesInInr({ amount: 1000, currency: 'USD', fees: 10, feesCurrency: 'EUR', creditedInr: 83000 })).toBeNull();
+    expect(feesInInr({ amount: 1000, currency: 'USD' })).toBe(0);
+  });
+});
+
+describe('export summary for a financial year', () => {
+  const receipts = [
+    r('a', '2026-03-31', 500, { fira: '2026-04-10', fees: 300, feesCurrency: 'INR', creditedInr: 41000 }),   // FY 2025-26
+    r('b', '2026-04-01', 1000, { fees: 10, feesCurrency: 'USD', creditedInr: 99000 }),                         // FY 2026-27, no FIRA; $990 converted at ₹100
+    r('c', '2026-11-20', 2000, { fira: '2026-12-01', fees: 25, feesCurrency: 'USD' }),                         // no INR credited
+    r('d', '2027-03-31', 400, { fees: 200, feesCurrency: 'INR', creditedInr: 33000 }),                         // FY 2026-27, no FIRA
+  ];
+  const skips = [
+    { invoice: 'INV/25-26/004', issuedOn: '2025-12-09', fy: 2025, billedTo: 'Acme' },
+    { invoice: 'INV/26-27/002', issuedOn: '2026-06-01', fy: 2026, billedTo: 'Acme' },
+  ];
+  it('splits by April–March, lists missing FIRAs, totals INR credited and fees, flags unconvertible fees', () => {
+    const s = exportSummary(2026, receipts, [], skips);
+    expect(s.label).toBe('FY 2026–27');
+    expect(s.receipts.map(x => x.id)).toEqual(['b', 'c', 'd']);
+    expect(s.missingFira.map(x => x.id)).toEqual(['b', 'd']);
+    expect(s.creditedInr).toBe(132000);
+    expect(s.feesInr).toBe(1200);   // $10 × ₹100 + ₹200
+    expect(s.unconverted.map(x => x.id)).toEqual(['c']);
+    expect(s.lut).toBeNull();
+    expect(s.openSkips.map(x => x.invoice)).toEqual(['INV/25-26/004', 'INV/26-27/002']);
+  });
+  it('a LUT for a year resolves that year\'s skips only; the rows themselves are untouched', () => {
+    const s = exportSummary(2026, receipts, [{ fy: 2026, arn: 'AD29', filedOn: '2026-03-20' }], skips);
+    expect(s.lut).toMatchObject({ fy: 2026 });
+    expect(s.openSkips.map(x => x.invoice)).toEqual(['INV/25-26/004']);
+    expect(exportSummary(2026, receipts, [{ fy: 2026 }, { fy: 2025 }], skips).openSkips).toEqual([]);
+    expect(skips).toHaveLength(2);
+  });
+  it('years offered: this one plus any with data, newest first', () => {
+    expect(exportYears('2026-12-09', receipts, [{ fy: 2024 }], skips)).toEqual([2026, 2025, 2024]);
+  });
+  it('a LUT covers an invoice only from its filed date, within its year', () => {
+    const lut = { fy: 2026, filedOn: '2026-05-01' };
+    expect(lutCovers(lut, '2026-05-01')).toBe(true);
+    expect(lutCovers(lut, '2026-04-20')).toBe(false);   // exported before filing
+    expect(lutCovers(lut, '2027-04-02')).toBe(false);   // next year
+    expect(lutCovers({ fy: 2026 }, '2026-04-02')).toBe(true);   // no filed date recorded
+    expect(lutCovers(null, '2026-06-01')).toBe(false);
+  });
+});

@@ -56,7 +56,7 @@ export async function loadMobile() {
   const deals = open.filter(d => !d.barter).map(d => toMobile(d, names[d.brandId] ?? 'Brand'));
   const products: MProduct[] = open.filter(d => d.barter).map(d => ({ id: d.id, brandId: d.brandId, brand: names[d.brandId] ?? 'Brand', project: d.project,
     product: d.product, dates: d.dates, terms: { usage: d.usage, usageEnd: d.usageEnd, rev: d.rev, hooks: d.hooks } }));
-  return { today: all.today, region: all.region, regionConfirmed: all.regionConfirmed, timezone: all.timezone, profileId: all.profileId, taxPct: all.taxPct, name: all.fullName || all.email.split('@')[0] || '', email: all.email, deals, products, brands };
+  return { today: all.today, region: all.region, regionConfirmed: all.regionConfirmed, timezone: all.timezone, profileId: all.profileId, taxPct: all.taxPct, luts: all.luts, skips: all.skips, gstReg: all.gstReg, name: all.fullName || all.email.split('@')[0] || '', email: all.email, deals, products, brands };
 }
 
 export const mobileActions = {
@@ -130,6 +130,10 @@ export const mobileActions = {
   setBrandEmail: (brandId: string, email: string) => actions.editBrand(brandId, { email }),
   /** Brand country (migration 19); st is the GST state it implies for an India creator (Outside India), or null to leave it. */
   setBrandCountry: (brandId: string, country: string, st: string | null) => actions.editBrand(brandId, { country, ...(st ? { state: st } : {}) }),
+  /** Exports (Phase 4d, migration 21): FIRA / fees / rupees credited on a receipt, and LUTs per financial year. */
+  setReceiptExport: actions.setReceiptExport,
+  saveLut: actions.saveLut,
+  deleteLut: actions.deleteLut,
   /** W-9 / W-8BEN and the date it was signed (migration 21). */
   setBrandTaxForm: (brandId: string, form: string, signedOn: string) => actions.editBrand(brandId, { tax_form: form || null, tax_form_signed_on: form ? signedOn || null : null }),
   saveName: actions.saveName,

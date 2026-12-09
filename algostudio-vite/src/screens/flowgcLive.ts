@@ -11,7 +11,8 @@ import { isMissingColumn } from '@/data/errors';
 import { listBrands, createBrand, updateBrand, deleteBrand } from '@/data/brands';
 import { listDeals, listWaitingDeals, createDeal, updateDeal, deleteDeal, previewStatus, BARTER_PR, type DealInput } from '@/data/deals';
 import { listPayments, createPayment, setDisputed, setWrittenOff } from '@/data/payments';
-import { listReceipts, createReceipt, deleteReceipt, signedUrls, signedUrl, checkScreenshot } from '@/data/receipts';
+import { listReceipts, createReceipt, deleteReceipt, signedUrls, signedUrl, checkScreenshot, updateReceiptExport, type ExportFields } from '@/data/receipts';
+import { listLuts, saveLut, deleteLut, listSkips } from '@/data/exports';
 import { moneySummary, countOwedPayments } from '@/data/money';
 import { insightsSummary } from '@/data/insights';
 import { listPosts, createPost, updatePost, deletePost, markPosted, type Post, type PostInput } from '@/data/posts';
@@ -75,10 +76,13 @@ export async function loadAll() {
     // and the calendar says so instead of the whole app failing (null = unavailable).
     listPosts().catch(() => null),
   ]);
+  // LUTs and skipped-IGST records (migration 21) are optional extras: if they fail (already logged), show none.
+  const [luts, skips] = await Promise.all([listLuts().catch(() => []), listSkips().catch(() => [])]);
 
   const receiptsBy: Record<string, object[]> = {};
   for (const r of receipts) {
-    (receiptsBy[r.payment_id] ??= []).push({ id: r.id, amount: r.amount_received, date: r.received_on, method: r.method ?? '', utr: r.utr ?? '', shot: r.screenshot_path ? { path: r.screenshot_path, name: '', url: '' } : null });
+    (receiptsBy[r.payment_id] ??= []).push({ id: r.id, amount: r.amount_received, date: r.received_on, method: r.method ?? '', utr: r.utr ?? '', shot: r.screenshot_path ? { path: r.screenshot_path, name: '', url: '' } : null,
+      fira: r.fira_received_on ?? '', fees: r.fees, feesCurrency: r.fees_currency ?? '', creditedInr: r.credited_inr });
   }
   const paymentsBy: Record<string, object[]> = {};
   for (const p of payments) {
@@ -119,6 +123,8 @@ export async function loadAll() {
     owedCount: countOwedPayments(payments, deals),
     insights,
     posts: posts ? posts.map(toUIPost) : null,
+    luts: luts.map(l => ({ fy: l.fy_start, arn: l.arn ?? '', filedOn: l.filed_on ?? '' })),
+    skips: skips.map(k => ({ invoice: k.invoice_number, issuedOn: k.issued_on, fy: k.fy_start, billedTo: k.billed_to ?? '' })),
   };
 }
 
@@ -172,8 +178,12 @@ export const actions = {
     updateDeal(dealId, key === 'offerSent' ? { offer_sent_on: today } : { offer_reminded_on: today }),
   addPayment: (x: { dealId: string; currency: string; label: string; amount: number; dueDate: string }) =>
     createPayment({ deal_id: x.dealId, currency: x.currency, label: x.label, amount: x.amount, due_date: x.dueDate || null }),
-  addReceipt: (x: { paymentId: string; amount: number; date: string; method: string; utr: string; file: File | null }) =>
-    createReceipt({ payment_id: x.paymentId, amount_received: x.amount, received_on: x.date, method: x.method || null, utr: x.utr }, x.file),
+  addReceipt: (x: { paymentId: string; amount: number; date: string; method: string; utr: string; file: File | null; exp?: Partial<ExportFields> }) =>
+    createReceipt({ payment_id: x.paymentId, amount_received: x.amount, received_on: x.date, method: x.method || null, utr: x.utr, ...(x.exp || {}) }, x.file),
+  /** FIRA, fees and rupees credited on a receipt that already exists (migration 21). */
+  setReceiptExport: (id: string, x: Partial<ExportFields>) => updateReceiptExport(id, x),
+  saveLut: (x: { fy_start: number; arn?: string | null; filed_on?: string | null }) => saveLut(x),
+  deleteLut: (fy: number) => deleteLut(fy),
   deleteReceipt,
   signedUrls,
   signedUrl,
