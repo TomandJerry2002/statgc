@@ -16,9 +16,9 @@ export type Database = {
     Tables: {
       brands: {
         Row: {
-          country: string | null
           billing_address: string | null
           contact_person: string | null
+          country: string | null
           created_at: string
           email: string | null
           gstin: string | null
@@ -34,9 +34,9 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          country?: string | null
           billing_address?: string | null
           contact_person?: string | null
+          country?: string | null
           created_at?: string
           email?: string | null
           gstin?: string | null
@@ -51,9 +51,9 @@ export type Database = {
           user_id?: string
         }
         Update: {
-          country?: string | null
           billing_address?: string | null
           contact_person?: string | null
+          country?: string | null
           created_at?: string
           email?: string | null
           gstin?: string | null
@@ -72,17 +72,6 @@ export type Database = {
       deals: {
         Row: {
           agency_commission_pct: number | null
-          disclosure_default: boolean
-          exclusivity_category: string | null
-          exclusivity_ends_on: string | null
-          gifted_value: number | null
-          kill_fee: number | null
-          payment_terms: string | null
-          po_number: string | null
-          raw_footage_fee: number | null
-          raw_footage_included: boolean
-          usage_starts_on: string | null
-          usage_type: string | null
           brand_id: string
           cancelled_on: string | null
           content_required: boolean
@@ -91,18 +80,27 @@ export type Database = {
           deal_type: string
           declined_on: string | null
           delivered_on: string | null
+          disclosure_default: boolean
           evidence_link: string | null
+          exclusivity_category: string | null
+          exclusivity_ends_on: string | null
+          gifted_value: number | null
           hook_variants: number
           id: string
           invoiced_on: string | null
+          kill_fee: number | null
           notes: string | null
           offer_amount: number | null
           offer_reminded_on: string | null
           offer_sent_on: string | null
+          payment_terms: string | null
+          po_number: string | null
           product_description: string | null
           product_kept: boolean
           product_value: number | null
           project_name: string
+          raw_footage_fee: number | null
+          raw_footage_included: boolean
           received_on: string | null
           revisions: number
           shipped_on: string | null
@@ -110,23 +108,14 @@ export type Database = {
           updated_at: string
           usage_ends_on: string | null
           usage_rights: string | null
+          usage_starts_on: string | null
+          usage_type: string | null
           user_id: string
           value_basis: string | null
         }
         ComputedFields: never
         Insert: {
           agency_commission_pct?: number | null
-          disclosure_default?: boolean
-          exclusivity_category?: string | null
-          exclusivity_ends_on?: string | null
-          gifted_value?: number | null
-          kill_fee?: number | null
-          payment_terms?: string | null
-          po_number?: string | null
-          raw_footage_fee?: number | null
-          raw_footage_included?: boolean
-          usage_starts_on?: string | null
-          usage_type?: string | null
           brand_id: string
           cancelled_on?: string | null
           content_required?: boolean
@@ -135,18 +124,27 @@ export type Database = {
           deal_type?: string
           declined_on?: string | null
           delivered_on?: string | null
+          disclosure_default?: boolean
           evidence_link?: string | null
+          exclusivity_category?: string | null
+          exclusivity_ends_on?: string | null
+          gifted_value?: number | null
           hook_variants?: number
           id?: string
           invoiced_on?: string | null
+          kill_fee?: number | null
           notes?: string | null
           offer_amount?: number | null
           offer_reminded_on?: string | null
           offer_sent_on?: string | null
+          payment_terms?: string | null
+          po_number?: string | null
           product_description?: string | null
           product_kept?: boolean
           product_value?: number | null
           project_name: string
+          raw_footage_fee?: number | null
+          raw_footage_included?: boolean
           received_on?: string | null
           revisions?: number
           shipped_on?: string | null
@@ -154,22 +152,13 @@ export type Database = {
           updated_at?: string
           usage_ends_on?: string | null
           usage_rights?: string | null
+          usage_starts_on?: string | null
+          usage_type?: string | null
           user_id?: string
           value_basis?: string | null
         }
         Update: {
           agency_commission_pct?: number | null
-          disclosure_default?: boolean
-          exclusivity_category?: string | null
-          exclusivity_ends_on?: string | null
-          gifted_value?: number | null
-          kill_fee?: number | null
-          payment_terms?: string | null
-          po_number?: string | null
-          raw_footage_fee?: number | null
-          raw_footage_included?: boolean
-          usage_starts_on?: string | null
-          usage_type?: string | null
           brand_id?: string
           cancelled_on?: string | null
           content_required?: boolean
@@ -178,18 +167,27 @@ export type Database = {
           deal_type?: string
           declined_on?: string | null
           delivered_on?: string | null
+          disclosure_default?: boolean
           evidence_link?: string | null
+          exclusivity_category?: string | null
+          exclusivity_ends_on?: string | null
+          gifted_value?: number | null
           hook_variants?: number
           id?: string
           invoiced_on?: string | null
+          kill_fee?: number | null
           notes?: string | null
           offer_amount?: number | null
           offer_reminded_on?: string | null
           offer_sent_on?: string | null
+          payment_terms?: string | null
+          po_number?: string | null
           product_description?: string | null
           product_kept?: boolean
           product_value?: number | null
           project_name?: string
+          raw_footage_fee?: number | null
+          raw_footage_included?: boolean
           received_on?: string | null
           revisions?: number
           shipped_on?: string | null
@@ -197,6 +195,8 @@ export type Database = {
           updated_at?: string
           usage_ends_on?: string | null
           usage_rights?: string | null
+          usage_starts_on?: string | null
+          usage_type?: string | null
           user_id?: string
           value_basis?: string | null
         }
@@ -229,6 +229,28 @@ export type Database = {
           last_no?: number
           updated_at?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      invoice_counters_cy: {
+        Row: {
+          last_no: number
+          updated_at: string
+          user_id: string
+          year: number
+        }
+        ComputedFields: never
+        Insert: {
+          last_no: number
+          updated_at?: string
+          user_id?: string
+          year: number
+        }
+        Update: {
+          last_no?: number
+          updated_at?: string
+          user_id?: string
+          year?: number
         }
         Relationships: []
       }
@@ -432,11 +454,11 @@ export type Database = {
       }
       scheduled_posts: {
         Row: {
-          disclosure_required: boolean
           approval_due_on: string | null
           caption: string | null
           created_at: string
           deal_id: string | null
+          disclosure_required: boolean
           format: string
           id: string
           is_draft: boolean
@@ -454,11 +476,11 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          disclosure_required?: boolean
           approval_due_on?: string | null
           caption?: string | null
           created_at?: string
           deal_id?: string | null
+          disclosure_required?: boolean
           format?: string
           id?: string
           is_draft?: boolean
@@ -475,11 +497,11 @@ export type Database = {
           user_id?: string
         }
         Update: {
-          disclosure_required?: boolean
           approval_due_on?: string | null
           caption?: string | null
           created_at?: string
           deal_id?: string | null
+          disclosure_required?: boolean
           format?: string
           id?: string
           is_draft?: boolean
@@ -533,17 +555,6 @@ export type Database = {
       deals_with_status: {
         Row: {
           agency_commission_pct: number | null
-          disclosure_default: boolean | null
-          exclusivity_category: string | null
-          exclusivity_ends_on: string | null
-          gifted_value: number | null
-          kill_fee: number | null
-          payment_terms: string | null
-          po_number: string | null
-          raw_footage_fee: number | null
-          raw_footage_included: boolean | null
-          usage_starts_on: string | null
-          usage_type: string | null
           blocker: string | null
           brand_id: string | null
           brand_name: string | null
@@ -554,10 +565,15 @@ export type Database = {
           deal_type: string | null
           declined_on: string | null
           delivered_on: string | null
+          disclosure_default: boolean | null
           evidence_link: string | null
+          exclusivity_category: string | null
+          exclusivity_ends_on: string | null
+          gifted_value: number | null
           hook_variants: number | null
           id: string | null
           invoiced_on: string | null
+          kill_fee: number | null
           next_action: string | null
           notes: string | null
           offer_amount: number | null
@@ -565,10 +581,14 @@ export type Database = {
           offer_sent_on: string | null
           open_payment_count: number | null
           payment_count: number | null
+          payment_terms: string | null
+          po_number: string | null
           product_description: string | null
           product_kept: boolean | null
           product_value: number | null
           project_name: string | null
+          raw_footage_fee: number | null
+          raw_footage_included: boolean | null
           received_on: string | null
           revisions: number | null
           shipped_on: string | null
@@ -577,6 +597,8 @@ export type Database = {
           updated_at: string | null
           usage_ends_on: string | null
           usage_rights: string | null
+          usage_starts_on: string | null
+          usage_type: string | null
           user_id: string | null
           value_basis: string | null
           waiting_for_reply: boolean | null
@@ -633,6 +655,7 @@ export type Database = {
     }
     Functions: {
       claim_invoice_number: { Args: { p_issue_on: string }; Returns: string }
+      claim_invoice_number_cy: { Args: { p_issue_on: string }; Returns: string }
       compute_deal_status: {
         Args: {
           p_cancelled_on: string
@@ -665,6 +688,10 @@ export type Database = {
         Args: { p_fy_start: number; p_no: number; p_prefix: string }
         Returns: string
       }
+      format_invoice_number_cy: {
+        Args: { p_no: number; p_prefix: string; p_year: number }
+        Returns: string
+      }
       insights_summary: {
         Args: { p_today?: string }
         Returns: {
@@ -695,6 +722,7 @@ export type Database = {
         }[]
       }
       peek_invoice_number: { Args: { p_issue_on: string }; Returns: string }
+      peek_invoice_number_cy: { Args: { p_issue_on: string }; Returns: string }
     }
     Enums: {
       [_ in never]: never
