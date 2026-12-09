@@ -39,13 +39,18 @@ export type ValueBasis = 'purchase_price' | 'selling_price' | 'market_value';
 export const VALUE_BASIS: [ValueBasis, string][] = [['purchase_price', "Brand's purchase price"], ['selling_price', "Brand's selling price"], ['market_value', 'Market value']];
 /** Barter / PR product fields (migration 16). Ignored for paid deals. */
 type ProductFields = 'content_required' | 'product_description' | 'product_value' | 'value_basis' | 'product_kept' | 'evidence_link' | 'shipped_on' | 'received_on';
+/** Optional deal terms (migration 19, lib/dealTerms.ts). Only sent when changed. */
+type MoreFields = 'payment_terms' | 'po_number' | 'usage_type' | 'usage_starts_on' | 'exclusivity_category' | 'exclusivity_ends_on'
+  | 'kill_fee' | 'raw_footage_included' | 'raw_footage_fee' | 'gifted_value' | 'agency_commission_pct' | 'disclosure_default';
 /** What the app may send. user_id is set by the database (default auth.uid()). */
-export type DealInput = Pick<TablesInsert<'deals'>, 'brand_id' | 'project_name' | 'offer_amount' | 'currency' | 'deal_type' | DateFields | TermFields | ProductFields>;
+export type DealInput = Pick<TablesInsert<'deals'>, 'brand_id' | 'project_name' | 'offer_amount' | 'currency' | 'deal_type' | DateFields | TermFields | ProductFields | MoreFields>;
 export type DealPatch = Partial<DealInput>;
 
 const pickDeal = (x: DealPatch): DealPatch => {
   const keys = ['brand_id', 'project_name', 'offer_amount', 'currency', 'deal_type', 'offer_sent_on', 'offer_reminded_on', 'terms_agreed_on', 'delivered_on', 'invoiced_on', 'declined_on', 'cancelled_on', 'usage_rights', 'usage_ends_on', 'revisions', 'hook_variants',
-    'content_required', 'product_description', 'product_value', 'value_basis', 'product_kept', 'evidence_link', 'shipped_on', 'received_on'] as const;
+    'content_required', 'product_description', 'product_value', 'value_basis', 'product_kept', 'evidence_link', 'shipped_on', 'received_on',
+    'payment_terms', 'po_number', 'usage_type', 'usage_starts_on', 'exclusivity_category', 'exclusivity_ends_on',
+    'kill_fee', 'raw_footage_included', 'raw_footage_fee', 'gifted_value', 'agency_commission_pct', 'disclosure_default'] as const;
   const out: Record<string, unknown> = {};
   for (const k of keys) if (k in x) out[k] = x[k];
   return out as DealPatch;

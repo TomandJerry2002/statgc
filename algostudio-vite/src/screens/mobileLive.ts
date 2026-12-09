@@ -12,6 +12,7 @@
 // Barter / PR deals (a product instead of money) are kept apart in `products`,
 // so they never reach the cash totals or the paid / invoiced actions.
 import { loadAll, actions, type UIDates, type UIProduct, type UITerms } from './flowgcLive';
+import { barterCurrency, shownRegion } from '@/lib/region';
 import { createPayment, updatePayment } from '@/data/payments';
 
 export const INVOICE = 'Invoice';
@@ -55,7 +56,7 @@ export async function loadMobile() {
   const deals = open.filter(d => !d.barter).map(d => toMobile(d, names[d.brandId] ?? 'Brand'));
   const products: MProduct[] = open.filter(d => d.barter).map(d => ({ id: d.id, brandId: d.brandId, brand: names[d.brandId] ?? 'Brand', project: d.project,
     product: d.product, dates: d.dates, terms: { usage: d.usage, usageEnd: d.usageEnd, rev: d.rev, hooks: d.hooks } }));
-  return { today: all.today, profileId: all.profileId, name: all.fullName || all.email.split('@')[0] || '', email: all.email, deals, products, brands };
+  return { today: all.today, region: all.region, regionConfirmed: all.regionConfirmed, timezone: all.timezone, profileId: all.profileId, name: all.fullName || all.email.split('@')[0] || '', email: all.email, deals, products, brands };
 }
 
 export const mobileActions = {
@@ -71,7 +72,7 @@ export const mobileActions = {
 
   /** New or edited Barter / PR deal from the + sheet: no amount, no payment. */
   async saveBarter(x: { id: string | null; brandId: string | null; brand: string; project: string; product: UIProduct; dates: UIDates; terms: UITerms }) {
-    await actions.saveDeal({ id: x.id, brandId: x.brandId, brandName: x.brand, project: x.project, currency: 'INR', amount: null, barter: true, wasBarter: true,
+    await actions.saveDeal({ id: x.id, brandId: x.brandId, brandName: x.brand, project: x.project, currency: barterCurrency(shownRegion()), amount: null, barter: true, wasBarter: true,
       product: x.product, dates: x.dates, terms: x.terms });
   },
 
@@ -128,4 +129,5 @@ export const mobileActions = {
 
   setBrandEmail: (brandId: string, email: string) => actions.editBrand(brandId, { email }),
   saveName: actions.saveName,
+  saveRegion: actions.saveRegion,
 };

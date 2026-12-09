@@ -6,6 +6,8 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { UIPost } from './flowgcLive';
+import { isUS } from '@/lib/region';
+import { usMoney, usDateShort } from '@/lib/format';
 
 export type CalDeal = {
   id: string; brand: string; project: string;
@@ -14,6 +16,8 @@ export type CalDeal = {
   agreed: string; delivered: string; invoiced: string; paid: string;
   /** Payments still owed (not fully paid, not written off). */
   openPays: { amount: number; currency: string; due: string }[];
+  /** Disclosure on this deal's posts (lib/region.ts dealExtrasFor): show the checkbox, and its default for new posts. */
+  disclosure?: { show: boolean; on: boolean };
 };
 export type PostFields = Omit<UIPost, 'id' | 'postedAt' | 'url'>;
 export type CalendarProps = {
@@ -22,6 +26,8 @@ export type CalendarProps = {
   deals: CalDeal[];
   /** null: the calendar table isn't available yet. */
   posts: UIPost[] | null;
+  /** Show "Disclosure required" on posts without a deal (US creators, or the extra-terms toggle). */
+  disclosurePersonal?: boolean;
   onSave: (id: string | null, x: PostFields) => Promise<boolean>;
   onDelete: (id: string) => Promise<boolean>;
   onMarkPosted: (id: string, url: string) => Promise<boolean>;
@@ -36,11 +42,16 @@ const pd = (s: string) => { const [a, b, c] = s.split('-').map(Number); return n
 const addD = (s: string, n: number) => { const d = pd(s); d.setDate(d.getDate() + n); return ymd(d); };
 const fTime = (t: string) => { if (!t) return ''; const [h0, m] = t.split(':').map(Number); const h = h0 % 12 || 12; return `${h}:${pad(m)} ${h0 >= 12 ? 'PM' : 'AM'}`; };
 const fTimeShort = (t: string) => fTime(t).replace(':00', '');
-const fShort = (s: string) => pd(s).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-const fDay = (s: string) => pd(s).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
-const fLong = (s: string) => pd(s).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+// Dates are read as UTC midnight and formatted in UTC, so the day never shifts with the browser's zone.
+// India keeps en-GB ("7 Dec"); US creators get en-US ("Mon, Dec 7", 12/07 in compact spots).
+const utc = (s: string) => { const [a, b, c] = s.split('-').map(Number); return new Date(Date.UTC(a, b - 1, c)); };
+const dLoc = () => (isUS() ? 'en-US' : 'en-GB');
+const fShort = (s: string) => (isUS() ? usDateShort(s) : utc(s).toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short' }));
+const fDay = (s: string) => utc(s).toLocaleDateString(dLoc(), { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' });
+const fLong = (s: string) => utc(s).toLocaleDateString(dLoc(), { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' });
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const money = (n: number, cur: string) => {
+  if (isUS()) return usMoney(n, cur);
   try { return new Intl.NumberFormat('en-IN', { style: 'currency', currency: cur, maximumFractionDigits: 0 }).format(n); }
   catch { return `${cur} ${Math.round(n).toLocaleString('en-IN')}`; }
 };
@@ -54,7 +65,7 @@ const moneyByCur = (xs: { amount: number; currency: string }[]) => {
 function nowTime(timeZone?: string | null) {
   const f = (tz?: string) => new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date());
   if (timeZone) { try { return f(timeZone); } catch { /* unknown zone: use the browser's */ } }
-  return f();
+  return f(Intl.DateTimeFormat().resolvedOptions().timeZone);
 }
 
 const STAGES = ['Agreed', 'Delivered', 'Invoiced', 'Paid'] as const;
@@ -73,7 +84,7 @@ type Item =
 
 type Overlay =
   | { kind: 'day'; date: string }
-  | { kind: 'sheet'; post: UIPost | null; f: PostFields; more: boolean; err: { title?: boolean; date?: boolean }; confirmDelete?: boolean }
+  | { kind: 'sheet'; post: UIPost | null; f: PostFields; more: boolean; err: { title?: boolean; date?: boolean }; confirmDelete?: boolean; /** The creator ticked or unticked disclosure themselves. */ discTouched?: boolean }
   | { kind: 'posted'; id: string; step: 1 | 2; dealId: string | null; url: string };
 
 const ic = (name: string) => ({ ['--ic' as string]: `url(/assets/icons/${name}.svg)` }) as React.CSSProperties;
@@ -112,6 +123,9 @@ export default function DealsCalendar(props: CalendarProps) {
     return `${p.date} ${p.time || '23:59'}` < now ? 'missed' : 'scheduled';
   };
   const dealOf = (id: string | null) => (id ? deals.find(d => d.id === id) : undefined);
+  /** New posts start from their deal's "Disclosure on new posts" (only where the checkbox shows). */
+  const discDefault = (id: string | null) => { const d = dealOf(id); return !!(d && d.disclosure && d.disclosure.show && d.disclosure.on); };
+  const discShown = (f: PostFields) => !!f.disclosure || (f.dealId ? !!dealOf(f.dealId)?.disclosure?.show : !!props.disclosurePersonal);
   const who = (p: UIPost) => dealOf(p.dealId)?.brand ?? 'Personal';
   const sel = dealOf(dealSel);
   const all = posts ?? [];
@@ -132,8 +146,10 @@ export default function DealsCalendar(props: CalendarProps) {
   const openSheet = (post: UIPost | null, date?: string, dealId?: string) => {
     const preDeal = dealId ?? (sel && sel.status !== 'paid' ? sel.id : null);
     setOv({ kind: 'sheet', post, more: !!(post?.caption || post?.approval), err: {}, f: post
-      ? { dealId: post.dealId, title: post.title, platform: post.platform, format: post.format, date: post.date, time: post.time, draft: post.draft, remind: post.remind, caption: post.caption, approval: post.approval }
-      : { dealId: preDeal, title: '', platform: 'instagram', format: 'reel', date: date ?? today, time: '18:00', draft: false, remind: '1h', caption: '', approval: '' } });
+      ? { dealId: post.dealId, title: post.title, platform: post.platform, format: post.format, date: post.date, time: post.time, draft: post.draft, remind: post.remind, caption: post.caption, approval: post.approval,
+          disclosure: !!post.disclosure, disclosureWas: !!post.disclosure }
+      : { dealId: preDeal, title: '', platform: 'instagram', format: 'reel', date: date ?? today, time: '18:00', draft: false, remind: '1h', caption: '', approval: '',
+          disclosure: discDefault(preDeal), disclosureWas: false } });
   };
   const save = async (draft: boolean) => {
     if (ov?.kind !== 'sheet') return;
@@ -182,7 +198,7 @@ export default function DealsCalendar(props: CalendarProps) {
   );
 
   // ---------- 2. Calendar ----------
-  const monthName = month.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+  const monthName = utc(ymd(month)).toLocaleDateString(dLoc(), { timeZone: 'UTC', month: 'long', year: 'numeric' });
   const monthDays = () => { const n = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate(); return Array.from({ length: n }, (_, i) => ymd(new Date(month.getFullYear(), month.getMonth(), i + 1))); };
   const chip = (it: Item, k: number) => {
     if (it.type === 'post') {
@@ -256,7 +272,7 @@ export default function DealsCalendar(props: CalendarProps) {
       const p = it.p, st = stateOf(p);
       return <div key={k} className={`dcal-item c-${st}`}>
         <div className="ih"><div className="tx"><div className="t1">{p.title}</div>
-          <div className="t2">{who(p)} · {p.time ? fTime(p.time) : 'No time yet'} · {label(PLATFORMS, p.platform)} {label(FORMATS, p.format)}</div></div>
+          <div className="t2">{who(p)} · {p.time ? fTime(p.time) : 'No time yet'} · {label(PLATFORMS, p.platform)} {label(FORMATS, p.format)}{p.disclosure ? ' · #ad' : ''}</div></div>
           <span className={`dcal-pill ${st}`}>{STATE_LABEL[st]}</span></div>
         <div className="ia">{postActions(p)}</div>
       </div>;
@@ -330,10 +346,13 @@ export default function DealsCalendar(props: CalendarProps) {
           <div className="two"><input type="date" aria-label="Date" value={o.f.date} onChange={e => set({ date: e.target.value })} /><input type="time" aria-label="Time" value={o.f.time} onChange={e => set({ time: e.target.value })} /></div>
           {o.err.date && <span className="err">Pick a date for the reel.</span>}</div>
         <div className="dcal-f"><label htmlFor="dcal-deal">For a brand deal?</label>
-          <select id="dcal-deal" value={o.f.dealId ?? ''} onChange={e => set({ dealId: e.target.value || null })}>
+          <select id="dcal-deal" value={o.f.dealId ?? ''} onChange={e => { const id = e.target.value || null; set({ dealId: id, ...(o.discTouched || o.post ? {} : { disclosure: discDefault(id) }) }); }}>
             <option value="">No, it's personal</option>
             {dealOpts.map(d => <option key={d.id} value={d.id}>{d.brand} · {d.project}</option>)}
           </select></div>
+        {discShown(o.f) && <div className="dcal-f"><label style={{ display: 'flex', gap: '10px', alignItems: 'flex-start', cursor: 'pointer' }}>
+          <input type="checkbox" checked={!!o.f.disclosure} onChange={e => { setOv({ ...o, discTouched: true, f: { ...o.f, disclosure: e.target.checked } }); }} style={{ width: '18px', height: '18px', marginTop: '2px', accentColor: '#6D55C9' }} />
+          <span>Disclosure required <span className="hint">· #ad / Paid partnership on the post</span></span></label></div>}
         <div className="dcal-f"><span className="lb">Remind me</span>
           <div className="dcal-opts" role="radiogroup" aria-label="Remind me">
             {opt('remind', 'none', "Don't remind me", o.f.remind, v => set({ remind: v as PostFields['remind'] }))}

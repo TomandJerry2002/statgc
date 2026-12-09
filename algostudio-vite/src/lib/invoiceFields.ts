@@ -37,7 +37,9 @@ export function billingPatch(S: any, errs: Record<string, string>): Record<strin
   return out;
 }
 export const brandPatch = (to: any, errs: Record<string, string>) => ({ legal_name: (to.legal || '').trim() || null, billing_address: (to.address || '').trim() || null,
-  state: to.state || null, ...(errs['to.gstin'] ? {} : { gstin: tidy.code(to.gstin) || null }) });
+  state: to.state || null, ...(errs['to.gstin'] ? {} : { gstin: tidy.code(to.gstin) || null }),
+  // Country (migration 19) only when it changed, so India's brand saves stay exactly as before.
+  ...((to.country || '') !== (to.countryOrig || '') ? { country: to.country || null } : {}) });
 
 // Signature: scaled down to at most 600×200 and saved as PNG (the database allows ~150 KB).
 export const readSignature = (file: File) => new Promise<string>((res, rej) => {
@@ -116,4 +118,21 @@ export function applyLeftovers(form: Details, leftovers: Leftover[] | null): Det
   const me = { ...form.me }, pay = { ...form.pay };
   for (const l of leftovers || []) (l.group === 'me' ? me : pay)[l.key] = l.value;
   return { me, pay };
+}
+
+/**
+ * Errors that stop an invoice from being sent. India: every field check, as before. US creators don't see
+ * the Indian fields (PAN, GSTIN, IFSC, UPI…), so only the prefix and their US payout fields count.
+ */
+export function sendErrors(errs: Record<string, string>, indianTax: boolean, usErrs: Record<string, string> = {}): string[] {
+  return indianTax ? Object.values(errs) : [errs.prefix, ...Object.values(usErrs)].filter(Boolean) as string[];
+}
+
+/**
+ * Turns an invoice payment method on or off. `shown` is the current region's method keys, in display
+ * order. Methods picked under the other region stay picked, so switching region and back restores them.
+ */
+export function toggleMethod(cur: string[], k: string, shown: string[]): string[] {
+  if (cur.includes(k)) return cur.filter(x => x !== k);
+  return [...cur.filter(x => !shown.includes(x)), ...shown.filter(x => x === k || cur.includes(x))];
 }

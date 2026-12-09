@@ -77,6 +77,7 @@ export function InvoiceDoc({ d }: { d: InvoicePdfData }) {
           <View style={{ alignItems: 'flex-end', gap: 4.5 }}>
             <Text style={[s.k, { fontSize: 9, letterSpacing: 2 }]}>INVOICE</Text>
             <Text style={{ fontSize: 11.25, fontWeight: 700 }}>{d.num}</Text>
+            {d.po ? <Text style={[s.m, { color: INK }]}>PO {d.po}</Text> : null}
           </View>
         </View>
 

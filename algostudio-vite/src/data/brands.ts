@@ -4,7 +4,7 @@ import { fail } from './errors';
 
 export type Brand = Tables<'brands'>;
 /** What the app may send. user_id is set by the database (default auth.uid()). */
-export type BrandInput = Pick<TablesInsert<'brands'>, 'name' | 'phone' | 'email' | 'instagram'>;
+export type BrandInput = Pick<TablesInsert<'brands'>, 'name' | 'phone' | 'email' | 'instagram' | 'state' | 'country'>;
 
 /** Instagram handles are stored without the leading @ or profile URL. */
 export const cleanInstagram = (v: string | null | undefined) =>
@@ -16,12 +16,17 @@ const toRow = (input: Partial<BrandInput>) => {
   if ('phone' in input) row.phone = input.phone || null;
   if ('email' in input) row.email = input.email || null;
   if ('instagram' in input) row.instagram = cleanInstagram(input.instagram);
+  // Billing state (GST code, migration 15) and country (migration 19): only sent when passed.
+  if ('state' in input) row.state = input.state || null;
+  if ('country' in input) row.country = (input.country || '').toUpperCase() || null;
   return row;
 };
 /** Inserts leave out an empty Instagram (the column default is null anyway). */
 const toInsert = (input: BrandInput) => {
   const row = toRow(input);
   if (!row.instagram) delete row.instagram;
+  if (!row.country) delete row.country;
+  if (!row.state) delete row.state;
   return row as BrandInput;
 };
 
@@ -32,14 +37,20 @@ export async function listBrands(): Promise<Brand[]> {
 }
 
 export async function createBrand(input: BrandInput): Promise<Brand> {
-  const { data, error } = await supabase().from('brands').insert(toInsert(input)).select('*').single();
+  const row = toInsert(input), insert = (r: BrandInput) => supabase().from('brands').insert(r).select('*').single();
+  let { data, error } = await insert(row);
+  // Before migration 19 there is no country column: add the brand without it.
+  if (error && 'country' in row && ['PGRST204', '42703'].includes(error.code)) { const { country: _c, ...rest } = row; ({ data, error } = await insert(rest as BrandInput)); }
   if (error) fail(error);
-  return data;
+  return data!;
 }
 
 /** Name and contact details. Only the keys present are written; empty strings clear a field. */
 export async function updateBrand(id: string, patch: Partial<BrandInput>): Promise<void> {
-  const { error } = await supabase().from('brands').update(toRow(patch)).eq('id', id);
+  const row = toRow(patch), update = (r: Partial<BrandInput>) => supabase().from('brands').update(r).eq('id', id);
+  let { error } = await update(row);
+  // Before migration 19 there is no country column: save the rest.
+  if (error && 'country' in row && ['PGRST204', '42703'].includes(error.code)) { const { country: _c, ...rest } = row; ({ error } = await update(rest)); }
   if (error) fail(error);
 }
 

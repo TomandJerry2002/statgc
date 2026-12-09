@@ -6,6 +6,8 @@
 export type InvoicePdfData = {
   paper: 'A4' | 'Letter';
   num: string;
+  /** The brand's purchase-order number, when there is one (Phase 3d). */
+  po?: string;
   issue: string;
   due: string;
   dueSub?: string;

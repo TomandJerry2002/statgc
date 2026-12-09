@@ -4,7 +4,10 @@
 // as returned; the screen never recomputes them.
 import { supabase } from '@/lib/supabase';
 import { todayIn } from '@/lib/dates';
-import { getMyProfile, updateFullName, updateTaxPct } from '@/data/profile';
+import { getMyProfile, updateFullName, updateTaxPct, updateRegion, updateTimezone } from '@/data/profile';
+import { asRegion, setShownRegion, type Region } from '@/lib/region';
+import { moreFromRow, MORE_COLUMNS, disclosurePatch } from '@/lib/dealTerms';
+import { isMissingColumn } from '@/data/errors';
 import { listBrands, createBrand, updateBrand, deleteBrand } from '@/data/brands';
 import { listDeals, listWaitingDeals, createDeal, updateDeal, deleteDeal, previewStatus, BARTER_PR, type DealInput } from '@/data/deals';
 import { listPayments, createPayment, setDisputed, setWrittenOff } from '@/data/payments';
@@ -26,6 +29,10 @@ export type UIPost = {
   id: string; dealId: string | null; title: string; platform: string; format: string;
   date: string; time: string; draft: boolean; remind: 'none' | '1h' | '1d';
   caption: string; approval: string; postedAt: string; url: string;
+  /** Needs an ad disclosure (#ad / Paid partnership), migration 19. */
+  disclosure?: boolean;
+  /** What it was when the form opened, so an untouched post doesn't send it. */
+  disclosureWas?: boolean;
 };
 
 const REMIND_MIN = { none: null, '1h': 60, '1d': 1440 } as const;
@@ -34,11 +41,14 @@ const toUIPost = (p: Post): UIPost => ({
   date: p.post_on, time: p.post_at ? p.post_at.slice(0, 5) : '', draft: p.is_draft,
   remind: p.remind_minutes_before === 60 ? '1h' : p.remind_minutes_before === 1440 ? '1d' : 'none',
   caption: p.caption ?? '', approval: p.approval_due_on ?? '', postedAt: p.posted_at ?? '', url: p.post_url ?? '',
+  disclosure: !!(p as { disclosure_required?: boolean }).disclosure_required,
 });
 const postToDb = (x: Omit<UIPost, 'id' | 'postedAt' | 'url'>): PostInput => ({
   deal_id: x.dealId || null, title: x.title.trim(), platform: x.platform, format: x.format,
   post_on: x.date, post_at: x.time || null, is_draft: x.draft, remind_minutes_before: REMIND_MIN[x.remind],
   caption: x.caption.trim() || null, approval_due_on: x.approval || null,
+  // Only when ticked or changed, so a post that never used it saves exactly as before.
+  ...disclosurePatch(x.disclosure, x.disclosureWas),
 });
 
 const toDb = (t: UIDates) => ({
@@ -54,6 +64,9 @@ const toDb = (t: UIDates) => ({
 export async function loadAll() {
   const [profile, session] = await Promise.all([getMyProfile(), supabase().auth.getSession()]);
   const today = todayIn(profile?.timezone);
+  // Formatters (lib/format.ts) follow the creator's region from here on.
+  const region = asRegion(profile?.region);
+  setShownRegion(region, profile?.timezone);
   const [brands, deals, waiting, payments, receipts, money, insights, posts] = await Promise.all([
     listBrands(), listDeals(), listWaitingDeals(), listPayments(), listReceipts(), moneySummary(today),
     // Insights are optional: if they fail (already logged), hide the box instead of failing the app.
@@ -81,18 +94,23 @@ export async function loadAll() {
   return {
     today,
     timezone: profile?.timezone ?? null,
+    region,
+    /** false only for new accounts that haven't answered "Where are you based?". */
+    regionConfirmed: profile?.region_confirmed ?? true,
     profileId: profile?.id ?? null,
     gstReg: !!profile?.gst_registered,
     fullName: profile?.full_name ?? '',
     taxPct: profile?.tax_set_aside_pct ?? 20,
     email: session.data.session?.user.email ?? '',
-    brands: brands.map(b => ({ id: b.id, name: b.name, phone: b.phone ?? '', email: b.email ?? '', instagram: b.instagram ?? '', state: b.state ?? '' })),
+    brands: brands.map(b => ({ id: b.id, name: b.name, phone: b.phone ?? '', email: b.email ?? '', instagram: b.instagram ?? '', state: b.state ?? '', country: (b as { country?: string | null }).country ?? '' })),
     deals: deals.filter(d => d.id).map(d => ({
       id: d.id!, brandId: d.brand_id, project: d.project_name ?? '', currency: d.currency ?? 'INR', amount: d.offer_amount,
       barter: d.deal_type === BARTER_PR,
       product: { content: d.content_required ?? true, desc: d.product_description ?? '', value: d.product_value, basis: d.value_basis ?? '', kept: d.product_kept ?? true, link: d.evidence_link ?? '' } as UIProduct,
       dates: { offerSent: d.offer_sent_on ?? '', reminded: d.offer_reminded_on ?? '', agreed: d.terms_agreed_on ?? '', delivered: d.delivered_on ?? '', invoiced: d.invoiced_on ?? '', declined: d.declined_on ?? '', cancelled: d.cancelled_on ?? '', shipped: d.shipped_on ?? '', received: d.received_on ?? '' },
       usage: d.usage_rights ?? '', usageEnd: d.usage_ends_on ?? '', rev: d.revisions ?? 2, hooks: d.hook_variants ?? 1,
+      // Optional terms (migration 19). Before it is live the columns are missing and read as not set.
+      more: moreFromRow(d as unknown as Record<string, unknown>),
       payments: paymentsBy[d.id!] ?? [],
       srv: { status: d.status, nextAction: d.next_action, paymentCount: d.payment_count ?? 0, openPaymentCount: d.open_payment_count ?? 0 },
     })),
@@ -110,9 +128,11 @@ export const actions = {
    * balance: when an edit raises the price of a deal that already has payments,
    * the extra amount is added as its own payment so it shows as owed everywhere.
    */
-  async saveDeal(x: { id: string | null; brandId: string | null; brandName: string; project: string; currency: string; amount: number | null; dates: UIDates; terms: UITerms; balance?: number; barter?: boolean; wasBarter?: boolean; product?: UIProduct }) {
+  /** True when the last saveDeal had to leave the optional terms out (migration 19 isn't on this database yet). */
+  moreSkipped: false,
+  async saveDeal(x: { id: string | null; brandId: string | null; brandName: string; project: string; currency: string; amount: number | null; dates: UIDates; terms: UITerms; balance?: number; barter?: boolean; wasBarter?: boolean; more?: Record<string, unknown>; product?: UIProduct }) {
     const brandId = x.brandId ?? (await createBrand({ name: x.brandName })).id;
-    const fields: DealInput = { brand_id: brandId, project_name: x.project, offer_amount: x.barter ? null : x.amount, currency: x.barter ? 'INR' : x.currency, ...toDb(x.dates),
+    const fields: DealInput = { brand_id: brandId, project_name: x.project, offer_amount: x.barter ? null : x.amount, currency: x.barter ? (x.currency || 'INR') : x.currency, ...toDb(x.dates),
       usage_rights: x.terms.usage.trim() || null, usage_ends_on: x.terms.usageEnd || null, revisions: x.terms.rev, hook_variants: x.terms.hooks };
     // deal_type is only sent when barter is involved, so paid deals save as before.
     if (x.barter) {
@@ -127,8 +147,14 @@ export const actions = {
       // Back to a paid deal: clear the product fields so no stale value counts anywhere.
       Object.assign(fields, { deal_type: 'paid', content_required: true, product_description: null, product_value: null, value_basis: null, product_kept: true, evidence_link: null, shipped_on: null, received_on: null });
     }
-    if (!x.id) return createDeal(fields);
-    await updateDeal(x.id, fields);
+    // Optional terms: only the changed columns (lib/dealTerms.ts morePatch).
+    const more = x.more && Object.keys(x.more).length ? x.more : null;
+    if (more) Object.assign(fields, more);
+    actions.moreSkipped = false;
+    // If this database doesn't have migration 19 yet, save the deal without the new terms rather than fail.
+    const without = () => { const f = { ...fields } as Record<string, unknown>; for (const c of MORE_COLUMNS) delete f[c]; actions.moreSkipped = true; return f as DealInput; };
+    if (!x.id) { try { return await createDeal(fields); } catch (e) { if (more && isMissingColumn(e)) return createDeal(without()); throw e; } }
+    try { await updateDeal(x.id, fields); } catch (e) { if (more && isMissingColumn(e)) await updateDeal(x.id, without()); else throw e; }
     if (x.balance && x.balance > 0)
       await createPayment({ deal_id: x.id, currency: x.currency, label: BALANCE_LABEL, amount: x.balance, due_date: null });
     return x.id;
@@ -152,10 +178,10 @@ export const actions = {
   signedUrls,
   signedUrl,
   checkScreenshot,
-  addBrand: async (x: { name: string; phone: string; email: string; instagram: string }) =>
-    (await createBrand({ name: x.name, phone: x.phone || null, email: x.email || null, instagram: x.instagram || null })).id,
+  addBrand: async (x: { name: string; phone: string; email: string; instagram: string; state?: string; country?: string }) =>
+    (await createBrand({ name: x.name, phone: x.phone || null, email: x.email || null, instagram: x.instagram || null, state: x.state || null, country: x.country || null })).id,
   /** Only the fields passed are written (see updateBrand). */
-  editBrand: (id: string, x: { name?: string; phone?: string; email?: string; instagram?: string }) => updateBrand(id, x),
+  editBrand: (id: string, x: { name?: string; phone?: string; email?: string; instagram?: string; state?: string; country?: string }) => updateBrand(id, x),
   deleteBrand,
   setDisputed,
   setWrittenOff,
@@ -163,6 +189,11 @@ export const actions = {
     previewStatus(toDb(dates), paymentCount, openPaymentCount, receivedPaymentCount),
   saveName: (profileId: string, name: string) => updateFullName(profileId, name),
   saveTaxPct: (profileId: string, pct: number) => updateTaxPct(profileId, pct),
+  /** Region + time zone. Changes defaults for new deals only; saved deals are not touched. */
+  saveRegion: (profileId: string, region: Region, timezone: string) =>
+    updateRegion(profileId, region, timezone).then(() => setShownRegion(region, timezone)),
+  saveTimezone: (profileId: string, region: Region, timezone: string) =>
+    updateTimezone(profileId, timezone).then(() => setShownRegion(region, timezone)),
   /** Creates the post when id is null. Returns its id. */
   async savePost(id: string | null, x: Omit<UIPost, 'id' | 'postedAt' | 'url'>) {
     if (!id) return createPost(postToDb(x));

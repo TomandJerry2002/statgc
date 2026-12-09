@@ -34,6 +34,9 @@ export function failStorage(error: Error, message = GENERIC): never {
   throw new DataError(message, error);
 }
 
+/** True when a write failed only because the database doesn't have a column yet (an unapplied migration). */
+export const isMissingColumn = (e: unknown) => e instanceof DataError && ['PGRST204', '42703'].includes((e.cause as { code?: string })?.code ?? '');
+
 /** The message to show for anything a data call threw. */
 export function userMessage(e: unknown): string {
   if (e instanceof DataError) return e.message;

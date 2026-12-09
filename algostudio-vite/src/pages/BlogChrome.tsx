@@ -6,7 +6,7 @@ export const mono = "font-['IBM_Plex_Mono',ui-monospace,monospace]";
 export const jost = "font-['Jost','Satoshi',sans-serif]";
 
 export const fmt = (iso: string) =>
-  new Date(iso + 'T00:00:00').toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+  new Date(iso + 'T00:00:00Z').toLocaleDateString('en-IN', { timeZone: 'UTC', day: '2-digit', month: 'short', year: 'numeric' });
 
 export function BlogShell({ back, children }: { back: { href: string; label: string }; children: ReactNode }) {
   return (
