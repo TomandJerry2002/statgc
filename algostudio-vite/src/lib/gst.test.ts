@@ -22,6 +22,15 @@ describe('invoiceTotals', () => {
     const t = invoiceTotals({ sub: 10000, discPct: 10, deposit: 2000, mode: 'inter' });
     expect(t).toEqual({ discount: 1000, taxable: 9000, taxes: [{ label: 'IGST @ 18%', amount: 1620 }], total: 10620, due: 8620 });
   });
+  it('an unregistered creator never charges GST, whatever the states (the 18% default rate must not leak in)', () => {
+    for (const [c, b] of [['27', '27'], ['27', '06'], ['27', '96'], ['27', undefined], [undefined, undefined]] as const) {
+      const mode = taxMode({ registered: false, creatorState: c, brandState: b });
+      expect(mode).toBe('unregistered');
+      const t = invoiceTotals({ sub: 50000, discPct: 10, deposit: 5000, mode });
+      expect(t).toEqual({ discount: 5000, taxable: 45000, taxes: [], total: 45000, due: 40000 });
+      expect(taxNote(mode)).toBe('Not registered under GST. No GST charged.');
+    }
+  });
   it('adds no tax when unregistered or exporting', () => {
     expect(invoiceTotals({ sub: 1200, mode: 'export' }).total).toBe(1200);
     expect(taxNote('unregistered')).toBe('Not registered under GST. No GST charged.');
