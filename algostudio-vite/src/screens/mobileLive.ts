@@ -128,6 +128,8 @@ export const mobileActions = {
   deleteDeal: (d: MDeal, _today?: string) => actions.deleteDeal(d.id),
 
   setBrandEmail: (brandId: string, email: string) => actions.editBrand(brandId, { email }),
+  /** Brand country (migration 19); st is the GST state it implies for an India creator (Outside India), or null to leave it. */
+  setBrandCountry: (brandId: string, country: string, st: string | null) => actions.editBrand(brandId, { country, ...(st ? { state: st } : {}) }),
   /** W-9 / W-8BEN and the date it was signed (migration 21). */
   setBrandTaxForm: (brandId: string, form: string, signedOn: string) => actions.editBrand(brandId, { tax_form: form || null, tax_form_signed_on: form ? signedOn || null : null }),
   saveName: actions.saveName,

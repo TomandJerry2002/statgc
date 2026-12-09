@@ -50,6 +50,14 @@ const LBL = { display: 'flex', flexDirection: 'column' as const, gap: '6px', fon
 const IN = { height: '44px', border: '1px solid #E7E8EA', borderRadius: '12px', padding: '0 12px', fontSize: '15px', fontWeight: 600, background: '#FFFFFF', width: '100%', minWidth: '0' };
 const TONE = { ok: '#5E5E66', missing: '#5E5E66', soon: '#7A3E0B', lapsed: '#B42318' };
 
+/** Mobile brand page: the brand's country (the desktop brand form has its own field). */
+export function CountrySelect({ m }: { m?: { value: string; options: [string, string][]; on: (e: { target: { value: string } }) => void; hint: string } | null }) {
+  if (!m) return null;
+  return (<label style={{ ...LBL, flex: 'none' }}>Country
+    <select value={m.value} onChange={m.on} style={IN}><option value="">Not set</option>{m.options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+    {m.hint ? <span style={{ fontSize: '12px', fontWeight: 600, lineHeight: 1.45, color: '#5E5E66' }}>{m.hint}</span> : null}</label>);
+}
+
 /** Brand form (desktop and mobile): which US tax form was sent and when. Only the form type and date are stored. */
 export function TaxFormField({ m }: { m?: TaxFormFieldVM | null }) {
   if (!m) return null;

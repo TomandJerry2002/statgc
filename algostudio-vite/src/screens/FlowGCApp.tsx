@@ -1478,11 +1478,13 @@ class Component extends DCLogic {
       } else if (M.type === 'brand') {
         const region = S.region || 'IN', foreign = !!dr.country && dr.country !== 'IN';
         md = { ...base, isBrand: true, title: M.editId ? 'Edit brand' : 'Add brand',
-          country: brandCountryShown({ region, showExtraTerms: !!S.showExtras, brandState: dr.state, brandCountry: dr.country }) ? {
+          // Country always shows on the brand form (Phase 4c): an India creator's first US brand needs it for the W-8BEN.
+          // The invoice screens and the extra deal terms still follow brandCountryShown().
+          country: {
             value: dr.country || '', options: COUNTRIES,
             on: e => { const c = e.target.value, st = stateForCountry(region, c, this.state.modal.draft.state); this.setState(s2 => ({ modal: { ...s2.modal, err: '', draft: { ...s2.modal.draft, country: c, ...(st ? { state: st } : {}) } } })); },
             hint: region === 'IN' && foreign ? 'Invoices to this brand use Outside India for GST (you can change it on the invoice). New deals start in USD with Net 60 for a US brand.' : '',
-            lut: region === 'IN' && foreign && S.gstReg ? LUT_NOTE : '' } : null,
+            lut: region === 'IN' && foreign && S.gstReg ? LUT_NOTE : '' },
           taxForm: taxFormField({ region, country: dr.country, form: dr.taxForm, date: dr.taxFormOn, today: TODAY, fmt: fdMsg, onDate: this.setD('taxFormOn'),
             onForm: e => { const f2 = e.target.value; this.setState(s2 => ({ modal: { ...s2.modal, err: '', draft: { ...s2.modal.draft, taxForm: f2, ...(f2 ? {} : { taxFormOn: '' }) } } })); } }),
           name: dr.name, onName: this.setD('name'), phone: dr.phone, onPhone: this.setD('phone'), email: dr.email, onEmail: this.setD('email'), instagram: dr.instagram, onInstagram: this.setD('instagram'), saveLabel: M.editId ? 'Save changes' : 'Add brand', save: () => this.saveBrand() };
