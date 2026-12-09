@@ -71,3 +71,25 @@ export const exportYears = (today: string, receipts: { date: string }[], luts: L
 /** Whether a LUT filed on a date covers an invoice issued on another: filed on or before it, in the same financial year. */
 export const lutCovers = (lut: Lut | null | undefined, issuedOn: string) =>
   !!lut && fyStart(issuedOn) === lut.fy && (!lut.filedOn || lut.filedOn <= issuedOn);
+
+/**
+ * Export invoice from a GST-registered India creator (Phase 4e). With a LUT that covers the invoice date: no IGST and
+ * the LUT endorsement. Without one: IGST by default; the creator can switch it off, and then the invoice is recorded
+ * (igst_skips) so the Exports card reminds them until that year's LUT is entered.
+ */
+export function exportInvoice(x: { issue: string; luts: Lut[]; igstOn: boolean; rate: number; currency: string; extra: string; date: (iso: string) => string }) {
+  const fy = fyStart(x.issue), lut = x.luts.find(l => l.fy === fy) || null, covered = lutCovers(lut, x.issue);
+  const igst = !covered && x.igstOn;
+  const why = lut && !covered ? `Your LUT for ${fyLabel(fy)} was filed on ${x.date(lut.filedOn!)}, after this invoice's date.` : `No LUT on file for ${fyLabel(fy)}.`;
+  return {
+    covered, igst, recordSkip: !covered && !x.igstOn, lutArn: covered ? lut!.arn || '' : '',
+    note: { lut: covered, lutArn: covered ? lut!.arn : null, igst, currency: x.currency },
+    // The switch and its warning; null when a LUT covers the invoice.
+    choice: covered ? null : {
+      on: x.igstOn,
+      warn: x.igstOn
+        ? `${why} Without one, an export must charge IGST. It adds ${x.extra} to what the brand pays; you can claim the IGST back as a refund, so there's no need to lower your fee to absorb it.`
+        : `${why} This invoice goes out without IGST. FlowGC keeps a record of it and reminds you until the LUT for ${fyLabel(fy)} is entered.`,
+    },
+  };
+}

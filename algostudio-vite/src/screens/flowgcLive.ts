@@ -105,6 +105,8 @@ export async function loadAll() {
     gstReg: !!profile?.gst_registered,
     fullName: profile?.full_name ?? '',
     taxPct: profile?.tax_set_aside_pct ?? 20,
+    /** GST rate in % (migration 21, default 18). */
+    gstRate: profile?.gst_rate ?? 18,
     email: session.data.session?.user.email ?? '',
     brands: brands.map(b => ({ id: b.id, name: b.name, phone: b.phone ?? '', email: b.email ?? '', instagram: b.instagram ?? '', state: b.state ?? '', country: (b as { country?: string | null }).country ?? '', taxForm: b.tax_form ?? '', taxFormOn: b.tax_form_signed_on ?? '' })),
     deals: deals.filter(d => d.id).map(d => ({

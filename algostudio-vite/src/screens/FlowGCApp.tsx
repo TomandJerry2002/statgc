@@ -1032,7 +1032,9 @@ class Component extends DCLogic {
     const rc = S.deals.flatMap(d => { const b = this.brandOf(d.brandId); if (!isForeign({ currency: d.currency, brandCountry: b.country, brandState: b.state })) return [];
       return d.payments.flatMap(p => p.receipts.map(r => ({ id: r.id, date: r.date, amount: r.amount, currency: d.currency, brand: b.name, project: d.project, fira: r.fira, fees: r.fees, feesCurrency: r.feesCurrency, creditedInr: r.creditedInr }))); });
     const luts = S.luts || [], skips = S.skips || [];
-    if (!rc.length && !luts.length && !skips.length) return null;
+    // A GST-registered creator with any brand outside India sees the card before the first export, so the LUT can go in first.
+    const firstExport = !!S.gstReg && S.brands.some(b => isForeign({ currency: 'INR', brandCountry: b.country, brandState: b.state }));
+    if (!rc.length && !luts.length && !skips.length && !firstExport) return null;
     const years = exportYears(TODAY, rc, luts, skips), fy = years.includes(S.expFy) ? S.expFy : years[0];
     const ok = p => p.then(r => !!r.ok);
     return { summary: exportSummary(fy, rc, luts, skips), years, onFy: y => this.setState({ expFy: y }), gstReg: !!S.gstReg, today: TODAY, money, date: fdMsg,

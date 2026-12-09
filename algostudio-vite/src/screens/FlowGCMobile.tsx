@@ -8,7 +8,9 @@ import { barterStatus, VALUE_TIP, okLink, productTotal, fyStart, tdsView, formNo
 import { Notes, TdsTracker, FyProductCard } from '@/components/barterNotes';
 import { EstTaxCard, NecBadge, K1099Note, TaxFormField, CountrySelect } from '@/components/taxNotes';
 import { ExportsCard } from '@/components/exportsCard';
-import { exportSummary, exportYears, isForeign } from '@/lib/exports';
+import { exportSummary, exportYears, isForeign, exportInvoice } from '@/lib/exports';
+import { addSkip } from '@/data/exports';
+import { updateGstRate } from '@/data/profile';
 import { estTaxCard, k1099Note, necBadges, receiptsOf, taxFormField, taxFormBadge } from '@/lib/tax';
 import { signOut, Loader } from '@/lib/auth';
 import { userMessage } from '@/data/errors';
@@ -149,7 +151,8 @@ function mField(f, compact) {
   return (<Wrap data-anim={compact ? undefined : 'rise'} style={{ display: 'flex', flexDirection: 'column', gap: '6px', ...(compact ? { padding: '0 16px 14px' } : null) }}>
     <span style={{ fontSize: compact ? '12px' : '13px', fontWeight: '800', color: '#5E5E66' }}>{f.label}</span>{el}
     {f.err ? <span role="alert" style={{ fontSize: '12px', fontWeight: '700', color: '#B42318' }}>{f.err}</span>
-      : f.hint ? <span style={{ fontSize: '12px', fontWeight: '600', color: '#5E5E66' }}>{f.hint}</span> : null}</Wrap>);
+      : f.hint ? <span style={{ fontSize: '12px', fontWeight: '600', color: '#5E5E66' }}>{f.hint}</span> : null}
+    {f.warn ? <span role="note" style={{ padding: '10px 12px', borderRadius: '12px', background: '#FFF6EC', border: '1px solid #F5D9B8', color: '#7A3E0B', fontSize: '12px', fontWeight: '600', lineHeight: '1.5' }}>{f.warn}{f.link ? <> <button type="button" onClick={f.link.go} style={{ appearance: 'none', border: '0', background: 'transparent', padding: '0', cursor: 'pointer', color: '#6D55C9', fontSize: '12px', fontWeight: '800', textDecoration: 'underline' }}>{f.link.label}</button></> : null}</span> : null}</Wrap>);
 }
 
 class Component extends DCLogic {
@@ -300,7 +303,7 @@ class Component extends DCLogic {
       this.setState({ region: x.region, tz: x.timezone });
       let st = null; try { st = JSON.parse(localStorage.getItem(LS + '.' + x.profileId) || 'null'); } catch (e) {}
       if (!this.state.loaded) this._fromBrowser = !!(st && (st.me || st.bank));
-      this.setState(s => ({ deals: x.deals, products: x.products, brands: x.brands, taxPct: x.taxPct, luts: x.luts, skips: x.skips, gstRegLive: x.gstReg, loaded: true,
+      this.setState(s => ({ deals: x.deals, products: x.products, brands: x.brands, taxPct: x.taxPct, gstRate: x.gstRate, luts: x.luts, skips: x.skips, gstRegLive: x.gstReg, loaded: true,
         ...(s.loaded ? {} : { name: x.name, browserOnly: (st && st.browserOnly) || null, ...(st ? { on: st.on || s.on, vals: { ...s.vals, ...(st.vals || {}) }, invNo: st.invNo || s.invNo, tpls: st.tpls || {}, usPay: st.usPay || {}, me: { ...s.me, ...(st.me || {}) }, bank: { ...s.bank, ...(st.bank || {}) } } : {}) }) }));
       if (!this._billingTried) { this._billingTried = true; this.loadBilling(); }
     } catch (e) { this.setState({ loaded: true }); this.say(userMessage(e)); }
@@ -387,7 +390,9 @@ class Component extends DCLogic {
     const rc = (S.deals || []).flatMap(d => { const b = S.brands[d.brand] || {}; if (!isForeign({ currency: d.cur, brandCountry: b.country, brandState: b.state })) return [];
       return (d.pays || []).flatMap(p => p.receipts.map(r => ({ id: r.id, date: r.date, amount: r.amount, currency: d.cur, brand: d.brand, project: d.project, fira: r.fira, fees: r.fees, feesCurrency: r.feesCurrency, creditedInr: r.creditedInr }))); });
     const luts = S.luts || [], skips = S.skips || [];
-    if (!rc.length && !luts.length && !skips.length) return null;
+    // A GST-registered creator with any brand outside India sees the card before the first export, so the LUT can go in first.
+    const firstExport = !!S.gstRegLive && Object.values(S.brands || {}).some(b => b && isForeign({ currency: 'INR', brandCountry: b.country, brandState: b.state }));
+    if (!rc.length && !luts.length && !skips.length && !firstExport) return null;
     const today = this.todayIso(), years = exportYears(today, rc, luts, skips), fy = years.includes(S.expFy) ? S.expFy : years[0];
     const save = (fn, ok) => Promise.resolve().then(fn).then(() => { this.say(ok); return this.reload(); }).then(() => true, e => { this.say(userMessage(e)); return false; });
     return { summary: exportSummary(fy, rc, luts, skips), years, onFy: y => this.setState({ expFy: y }), gstReg: !!S.gstRegLive, today, money: (c, n) => money(n, c), date: fdateL,
@@ -518,7 +523,11 @@ class Component extends DCLogic {
     const items = I.items.map((it, i) => ({ ...it, dShow: it.d || 'Item', amt: money((+it.q || 0) * (+it.r || 0), cur), onD: upd(i, 'd'), onQ: upd(i, 'q'), onR: upd(i, 'r'), rmOp: I.items.length > 1 ? 1 : .35, rm: () => I.items.length > 1 && this.setState(s => ({ inv: { ...s.inv, items: s.inv.items.filter((_, j) => j !== i) } })) }));
     const deal = I.dealId && S.deals.find(x => x.id === I.dealId);
     const mode = taxMode({ registered: tax && !!me.gstReg, creatorState: me.state, brandState: I.state });
-    const tot = invoiceTotals({ sub: total, mode });
+    // GST rate (profiles.gst_rate) and, for an export, the LUT / IGST decision (lib/exports.ts), same as desktop.
+    const rate = Number(S.gstRateTxt ?? S.gstRate) > 0 && Number(S.gstRateTxt ?? S.gstRate) <= 40 ? Number(S.gstRateTxt ?? S.gstRate) : (S.gstRate || 18);
+    const ex = mode === 'export' ? exportInvoice({ issue: iso(now), luts: S.luts || [], igstOn: I.igstOn !== false, rate, currency: cur,
+      extra: money((invoiceTotals({ sub: total, mode, rate, exportIgst: true }).taxes[0] || { amount: 0 }).amount, cur), date: fdateL }) : null;
+    const tot = invoiceTotals({ sub: total, mode, rate, exportIgst: !!(ex && ex.igst) });
     const taxes = tot.taxes.map(t => ({ label: t.label, amount: money(t.amount, cur) }));
     const pan = tidy.code(me.pan), gstin = tidy.code(me.gstin), bGstin = tidy.code(I.gstin);
     const meIds = !tax ? [] : (me.gstReg ? [gstin && 'GSTIN ' + gstin, pan && 'PAN ' + pan] : [pan && 'PAN ' + pan, 'Not registered under GST']).filter(Boolean);
@@ -536,7 +545,7 @@ class Component extends DCLogic {
         paper: tax ? 'A4' : INVOICE_DEFAULTS.US.paper, num, issue: fdateL(iso(now)), due: dueShow, dueSub: I.due === 'On receipt' ? '' : I.due, message: body,
         me: { name: S.name, address: me.address, ids: meIds }, to: { name: I.brand, legal: (I.legal || '').trim(), contact: I.email, address: I.address, ids: toIds },
         sac: tax ? tidy.sac(me.sac) : '', items: items.map(it => ({ desc: it.dShow, qty: it.q, rate: money(+it.r || 0, cur), amount: it.amt })),
-        subtotal: taxes.length ? money(total, cur) : undefined, taxes, total: undefined, amountDue: money(tot.due, cur), words, taxNote: tax ? taxNote(mode) : '',
+        subtotal: taxes.length ? money(total, cur) : undefined, taxes, total: undefined, amountDue: money(tot.due, cur), words, taxNote: tax ? taxNote(mode, ex ? ex.note : {}) : '',
         signature: me.sig ? { name: S.name, img: me.sig } : undefined,
         pay: picked.map(m => ({ label: m.l, rows: rowsOf(m.k) }))
       };
@@ -586,6 +595,10 @@ class Component extends DCLogic {
         catch (e) { console.error(e); if (w) w.close(); this.say("Couldn't get an invoice number. Try again."); return; }
       }
       const B = num === no ? first : make(num);
+      // Export without IGST and without a LUT (Phase 4e): keep a record so the Exports card reminds the creator.
+      if (serverNo && ex && ex.recordSkip)
+        addSkip({ invoice_number: num, billed_to: (I.legal || '').trim() || I.brand.trim() || null, issued_on: iso(now), deal_id: I.dealId || null })
+          .then(() => this.reload(), e => { console.error(e); this.say("Sent, but couldn't record it as sent without IGST."); });
       if (how === 'pdf') { makePdf(B.pdfData); return; }
       if (w) { w.opener = null; w.location.href = gmailHref(to, B.subject, B.body); }
       else location.href = mailtoHref(to, B.subject, B.body);
@@ -602,17 +615,25 @@ class Component extends DCLogic {
       F('State', I.state, setI('state'), { kind: 'select', options: [...STATES, [OUTSIDE_INDIA, 'Outside India']], ph: 'Select state', err: me.gstReg && !I.state ? 'Needed to work out GST' : '' })]),
       ...(brandCountryShown({ region: shownRegion(), showExtraTerms: readExtras(this.uid), brandState: I.state, brandCountry: I.country })
         ? [F('Country', I.country || '', e => { const c = e.target.value, st = stateForCountry(shownRegion(), c, I.state); this.setInv({ country: c, ...(st ? { state: st } : {}) }); },
-            { kind: 'select', options: COUNTRIES, ph: 'Not set', hint: tax && me.gstReg && I.country && I.country !== 'IN' ? LUT_NOTE : '' })] : [])
+            { kind: 'select', options: COUNTRIES, ph: 'Not set', hint: tax && me.gstReg && I.country && I.country !== 'IN' ? LUT_NOTE : '' })] : []),
+      // Export without a LUT covering today (Phase 4e): IGST on by default, what it means, and a way to add the LUT.
+      ...(ex && ex.choice ? [{ label: 'IGST on this export', kind: 'seg', value: ex.choice.on, options: [[true, 'Charge IGST ' + rate + '%'], [false, "Don't charge"]],
+        pick: v => this.setInv({ igstOn: v }), warn: ex.choice.warn,
+        link: this.props.live ? { label: 'Add LUT', go: () => { this.setState(s => ({ inv: null, invDraft: s.inv, tab: 'home', stack: [] })); this.say('Invoice saved as draft. Add the LUT in Exports.'); } } : null }] : [])
     ];
     const meFields = [
       F('Your address', me.address, setMe('address')),
       ...(!tax ? [] : [F('Your state', me.state, setMe('state'), { kind: 'select', options: STATES, ph: 'Select your state', err: me.gstReg && !me.state ? 'Needed to work out GST' : '' }),
       F('PAN', me.pan, e => this.setState(s => ({ me: { ...s.me, pan: tidy.code(e.target.value).slice(0, 10) } })), { ph: 'ABCDE1234F', err: errs['me.pan'] || '', hint: "Printed for the brand's TDS" }),
       { label: 'GST', kind: 'seg', value: !!me.gstReg, options: [[false, 'Not registered'], [true, 'Registered']], pick: v => this.setState(s => ({ me: { ...s.me, gstReg: v } })) },
+      // GST rate (migration 21), saved to the account after typing pauses.
+      ...(me.gstReg && this.props.live ? [F('GST rate (%)', S.gstRateTxt ?? String(S.gstRate || 18), e => { const v = e.target.value.replace(/[^d.]/g, '').slice(0, 5), n = Number(v);
+        this.setState({ gstRateTxt: v }); if (this.uid && n > 0 && n <= 40) this.later('gr', () => updateGstRate(this.uid, n).then(() => this.setState({ gstRate: n }))); },
+        { im: 'decimal', err: Number(S.gstRateTxt ?? S.gstRate ?? 18) > 0 && Number(S.gstRateTxt ?? S.gstRate ?? 18) <= 40 ? '' : 'Between 0 and 40', hint: 'Most creator and advertising services are 18%. Confirm with your CA.' })] : []),
       ...(me.gstReg ? [F('GSTIN', me.gstin, e => { const v = tidy.code(e.target.value).slice(0, 15), st = gstinState(v); this.setState(s => ({ me: { ...s.me, gstin: v, ...(st ? { state: st } : {}), ...(st && !s.me.pan ? { pan: v.slice(2, 12) } : {}) } })); }, { ph: '27ABCDE1234F1Z5', err: errs['me.gstin'] || '' })] : [])])
     ];
     return { on: true, no, stepNum: step + 1, title: TITLES[step], s0: step === 0, s1: step === 1, s2: step === 2, s3: step === 3, brand: I.brand, email: I.email, brandShow: (I.legal || '').trim() || I.brand || 'Brand', total: money(tot.due, cur), dueShow, dated: fdateY(iso(now)), items, methods, picked,
-      brandFields, meFields, meIds: meIds.join('\n'), toIds: toIds.join('\n'), taxRows: taxes, words, taxNoteTxt: tax ? taxNote(mode) : '', savedNote: serverNo ? 'Saved to your account for every invoice.' : '',
+      brandFields, meFields, meIds: meIds.join('\n'), toIds: toIds.join('\n'), taxRows: taxes, words, taxNoteTxt: tax ? taxNote(mode, ex ? ex.note : {}) : '', savedNote: serverNo ? 'Saved to your account for every invoice.' : '',
       pdf: () => send('pdf'),
       steps: STEPS.map((l, i) => ({ l, go: () => i <= step && this.setInv({ step: i }), bar: i <= step ? '#7E65D6' : '#E4DEF7', fg: i <= step ? '#15122B' : '#5E5E66' })),
       dues: ['On receipt', '15 days', '30 days', ...(dealExtrasFor({ region: shownRegion(), showExtraTerms: readExtras(this.uid), brandCountry: I.country }).paymentTerms || /^(45|60) /.test(I.due) ? ['45 days', '60 days'] : [])].map(l => { const on = I.due === l; return { l, on, go: () => this.setInv({ due: l }), bd: on ? '#7E65D6' : '#E4DEF7', bg: on ? '#EFEAFB' : '#FFFFFF', fg: on ? '#5B43BF' : '#15122B' }; }),

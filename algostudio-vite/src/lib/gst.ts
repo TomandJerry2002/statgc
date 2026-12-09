@@ -73,20 +73,37 @@ export function taxMode(x: { registered: boolean; creatorState?: string; brandSt
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
-/** The money lines of an invoice. Deposit already received comes off after tax. */
-export function invoiceTotals(x: { sub: number; discPct?: number; deposit?: number; mode: TaxMode }) {
+/** The default GST rate (profiles.gst_rate defaults to it too). */
+export const GST_RATE = 18;
+const pct = (n: number) => String(Math.round(n * 100) / 100);
+
+/**
+ * The money lines of an invoice. Deposit already received comes off after tax.
+ * rate: the creator's GST rate (profiles.gst_rate, default 18): within a state half CGST + half SGST, otherwise IGST.
+ * exportIgst: an export (no LUT on file) that charges IGST. At 18% the amounts are exactly what they were
+ * before the rate became a setting (18 / 200 and 18 / 100 are the same numbers as 0.09 and 0.18).
+ */
+export function invoiceTotals(x: { sub: number; discPct?: number; deposit?: number; mode: TaxMode; rate?: number; exportIgst?: boolean }) {
+  const rate = x.rate && x.rate > 0 ? x.rate : GST_RATE;
   const discount = r2(x.sub * Math.min(100, Math.max(0, x.discPct || 0)) / 100);
   const taxable = r2(x.sub - discount);
-  const taxes = x.mode === 'intra' ? [{ label: 'CGST @ 9%', amount: r2(taxable * 0.09) }, { label: 'SGST @ 9%', amount: r2(taxable * 0.09) }]
-    : x.mode === 'inter' ? [{ label: 'IGST @ 18%', amount: r2(taxable * 0.18) }] : [];
+  const taxes = x.mode === 'intra' ? [{ label: `CGST @ ${pct(rate / 2)}%`, amount: r2(taxable * (rate / 200)) }, { label: `SGST @ ${pct(rate / 2)}%`, amount: r2(taxable * (rate / 200)) }]
+    : x.mode === 'inter' || (x.mode === 'export' && x.exportIgst) ? [{ label: `IGST @ ${pct(rate)}%`, amount: r2(taxable * (rate / 100)) }] : [];
   const total = r2(taxable + taxes.reduce((a, t) => a + t.amount, 0));
   return { discount, taxable, taxes, total, due: Math.max(0, r2(total - (x.deposit || 0))) };
 }
 
-/** One line for the invoice explaining the tax, or '' when the tax lines say it all. */
-export function taxNote(mode: TaxMode): string {
-  return mode === 'unregistered' ? 'Not registered under GST. No GST charged.'
-    : mode === 'export' ? 'Export of services: zero-rated supply, no GST charged.' : '';
+/**
+ * One line for the invoice explaining the tax, or '' when the tax lines say it all.
+ * Exports: under a LUT, the endorsement; with IGST, the basis (and that IGST is paid in rupees on a foreign-currency
+ * invoice); otherwise the zero-rated line, as before.
+ */
+export function taxNote(mode: TaxMode, o: { lutArn?: string | null; lut?: boolean; igst?: boolean; currency?: string } = {}): string {
+  if (mode === 'unregistered') return 'Not registered under GST. No GST charged.';
+  if (mode !== 'export') return '';
+  if (o.lut) return 'Supply meant for export under LUT without payment of IGST' + (o.lutArn ? ` (ARN ${o.lutArn})` : '') + '.';
+  if (o.igst) return 'Export of services with payment of IGST.' + (o.currency && o.currency !== 'INR' ? ' IGST is payable in INR at the exchange rate on the invoice date.' : '');
+  return 'Export of services: zero-rated supply, no GST charged.';
 }
 
 // ---------------------------------------------------------------------

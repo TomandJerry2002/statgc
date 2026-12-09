@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { effectiveRate, exportSummary, exportYears, feesInInr, isForeign, lutCovers, type ExportReceipt } from '@/lib/exports';
+import { effectiveRate, exportInvoice, exportSummary, exportYears, feesInInr, isForeign, lutCovers, type ExportReceipt } from '@/lib/exports';
 
 const r = (id: string, date: string, amount: number, extra: Partial<ExportReceipt> = {}): ExportReceipt =>
   ({ id, date, amount, currency: 'USD', brand: 'Acme', project: 'Reel', ...extra });
@@ -69,5 +69,30 @@ describe('export summary for a financial year', () => {
     expect(lutCovers(lut, '2027-04-02')).toBe(false);   // next year
     expect(lutCovers({ fy: 2026 }, '2026-04-02')).toBe(true);   // no filed date recorded
     expect(lutCovers(null, '2026-06-01')).toBe(false);
+  });
+});
+
+describe('export invoice (Phase 4e)', () => {
+  const base = { rate: 18, currency: 'USD', extra: '$180', date: (d: string) => d };
+  it('a LUT covering the date: no IGST, the endorsement, no switch, nothing recorded', () => {
+    const e = exportInvoice({ ...base, issue: '2026-06-01', luts: [{ fy: 2026, arn: 'AD29', filedOn: '2026-04-02' }], igstOn: true });
+    expect(e).toMatchObject({ covered: true, igst: false, recordSkip: false, choice: null, note: { lut: true, lutArn: 'AD29' } });
+  });
+  it('no LUT: IGST by default with the refund note; switched off, the invoice is recorded', () => {
+    const on = exportInvoice({ ...base, issue: '2026-06-01', luts: [], igstOn: true });
+    expect(on).toMatchObject({ covered: false, igst: true, recordSkip: false, note: { igst: true, currency: 'USD' } });
+    expect(on.choice!.warn).toContain('adds $180 to what the brand pays');
+    expect(on.choice!.warn).toContain('claim the IGST back as a refund');
+    const off = exportInvoice({ ...base, issue: '2026-06-01', luts: [], igstOn: false });
+    expect(off).toMatchObject({ igst: false, recordSkip: true });
+    expect(off.choice!.warn).toContain('reminds you until the LUT for FY 2026–27 is entered');
+  });
+  it('a LUT filed after the invoice date does not cover it, and says so', () => {
+    const e = exportInvoice({ ...base, issue: '2026-04-20', luts: [{ fy: 2026, filedOn: '2026-05-01' }], igstOn: true });
+    expect(e).toMatchObject({ covered: false, igst: true });
+    expect(e.choice!.warn).toContain('filed on 2026-05-01, after this invoice');
+  });
+  it('a LUT for another year does not count', () => {
+    expect(exportInvoice({ ...base, issue: '2027-04-02', luts: [{ fy: 2026 }], igstOn: true }).covered).toBe(false);
   });
 });

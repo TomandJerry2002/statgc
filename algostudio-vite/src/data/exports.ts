@@ -29,3 +29,9 @@ export async function listSkips(): Promise<SkipRow[]> {
   if (error) fail(error);
   return data;
 }
+
+/** Records an export invoice sent without IGST and without a LUT. Sending the same invoice again keeps the first record. */
+export async function addSkip(x: { invoice_number: string; billed_to: string | null; issued_on: string; deal_id: string | null }): Promise<void> {
+  const { error } = await supabase().from('igst_skips').upsert(x, { onConflict: 'user_id,invoice_number', ignoreDuplicates: true });
+  if (error) fail(error);
+}

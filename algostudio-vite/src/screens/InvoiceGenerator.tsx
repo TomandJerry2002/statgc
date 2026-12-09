@@ -4,12 +4,14 @@ import React from 'react';
 import { DCLogic, DCHost, sty, T, S, L, R, hostPos, XImport } from '@/dc/runtime';
 import { supabase } from '@/lib/supabase';
 import { Loader } from '@/lib/auth';
-import { getMyProfile } from '@/data/profile';
+import { getMyProfile, updateGstRate } from '@/data/profile';
+import { listLuts, addSkip } from '@/data/exports';
+import { exportInvoice } from '@/lib/exports';
 import { dealForInvoice } from '@/data/invoice';
 import { updateDeal } from '@/data/deals';
 import { split } from '@/lib/hosts';
 import { invoiceSubject, invoiceBody, gmailHref, mailtoHref, copyText } from '@/lib/invoiceEmail';
-import { STATES, OUTSIDE_INDIA, SAC_SUGGESTION, tidy, gstinState, stateName, taxMode, invoiceTotals, taxNote, amountInWords } from '@/lib/gst';
+import { STATES, OUTSIDE_INDIA, SAC_SUGGESTION, tidy, gstinState, stateName, taxMode, invoiceTotals, taxNote, amountInWords, GST_RATE } from '@/lib/gst';
 import { getBilling, saveBilling, getBrandBilling, saveBrandBilling, peekInvoiceNumber, claimInvoiceNumber } from '@/data/billing';
 import { listBrands } from '@/data/brands';
 import { fieldErrors, billingPatch, brandPatch, readSignature, mergeDetails, pendingLeftovers, applyLeftovers, sendErrors, toggleMethod } from '@/lib/invoiceFields';
@@ -141,7 +143,8 @@ function fieldEl(f) {
   else el = (<input type={f.type || 'text'} value={f.value ?? ''} onChange={f.on} placeholder={f.ph} list={f.list} readOnly={f.ro} inputMode={f.im} aria-invalid={!!f.err}
     style={{ ...INPUT, ...bad, ...(f.ro ? { background: '#F7F6FB', color: '#2E2E33' } : null) }} className="p-invoicegenerator-3" />);
   return (<>{el}{f.err ? <span role="alert" style={{ fontSize: '12px', fontWeight: '700', color: '#B42318' }}>{f.err}</span>
-    : f.hint ? <span style={{ fontSize: '12px', fontWeight: '600', color: '#5E5E66' }}>{f.hint}</span> : null}</>);
+    : f.hint ? <span style={{ fontSize: '12px', fontWeight: '600', color: '#5E5E66' }}>{f.hint}</span> : null}
+    {f.warn ? <span role="note" style={{ padding: '10px 12px', borderRadius: '12px', background: '#FFF6EC', border: '1px solid #F5D9B8', color: '#7A3E0B', fontSize: '12px', fontWeight: '600', lineHeight: '1.5' }}>{f.warn}{f.link ? <> <a href={f.link.href} style={{ color: '#6D55C9', fontWeight: '800' }}>{f.link.label}</a></> : null}</span> : null}</>);
 }
 const readDraft = key => { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (_) { return null; } };
 
@@ -187,8 +190,11 @@ class Component extends DCLogic {
         getBilling().catch(e => { console.error(e); return null; }),
         listBrands().catch(e => { console.error(e); return []; })
       ]);
+      // LUTs per financial year (migration 21): an export invoice with one that covers its date carries no IGST.
+      this._luts = await listLuts().then(ls => ls.map(l => ({ fy: l.fy_start, arn: l.arn, filedOn: l.filed_on })), e => { console.error(e); return []; });
       this._deal = x && x.deal;
       this._profileId = p && p.id;
+      this._gstRate = (p && p.gst_rate) || GST_RATE;
       // Dates follow the creator's region; "today" is today in their time zone.
       this._tz = p && p.timezone;
       setShownRegion(asRegion(p && p.region), this._tz);
@@ -220,7 +226,7 @@ class Component extends DCLogic {
         this._lastBilling = JSON.stringify(billingPatch(start, fieldErrors(start)));
       }
       if (start.to.brandId) await this.fillBrand(start.to.brandId, start);
-      this.setState({ ...start, ready: true });
+      this.setState({ ...start, gstRate: String(this._gstRate), ready: true });
       if (billing && !start.numClaimed) this.peekNum(start.issue);
     } catch (e) {
       console.error(e);
@@ -350,6 +356,10 @@ class Component extends DCLogic {
     try { num = await this.ensureNum(); }
     catch (e) { console.error(e); if (w) w.close(); this.note("Couldn't get an invoice number. Check your connection and try again."); return; }
     const B = num === first.num ? first : this.build({ ...this.state, num });
+    // Export without IGST and without a LUT (Phase 4e): keep a record so the Exports card reminds the creator.
+    if (this.serverNums() && B.ex && B.ex.recordSkip)
+      addSkip({ invoice_number: num, billed_to: (this.state.to.legal || '').trim() || this.state.to.name.trim() || null, issued_on: this.state.issue, deal_id: this._dealId || null })
+        .catch(e => { console.error(e); this.note("Sent, but couldn't record it as sent without IGST. Add the LUT on Money, or note the invoice number."); });
     if (how === 'pdf') { this.makePdf(B.pdfData); return; }
     if (w) { w.opener = null; w.location.href = gmailHref(B.to, B.subject, B.body); }
     else location.href = mailtoHref(B.to, B.subject, B.body);
@@ -366,7 +376,11 @@ class Component extends DCLogic {
     const items = S.items.map(it => ({ ...it, descTxt: it.desc || 'Untitled deliverable', rateTxt: fmt(c, it.rate), amtTxt: fmt(c, it.qty * it.rate) }));
     const sub = S.items.reduce((a, it) => a + it.qty * it.rate, 0);
     const tax = indianTax(), mode = taxMode({ registered: tax && !!me.gstReg, creatorState: me.state, brandState: to.state });
-    const tot = invoiceTotals({ sub, discPct: S.disc, deposit: S.dep, mode });
+    // GST rate (profiles.gst_rate, default 18) and, for an export, the LUT / IGST decision (lib/exports.ts).
+    const rate = Number(S.gstRate) > 0 && Number(S.gstRate) <= 40 ? Number(S.gstRate) : (this._gstRate || GST_RATE);
+    const ex = mode === 'export' ? exportInvoice({ issue: S.issue, luts: this._luts || [], igstOn: S.igstOn !== false, rate, currency: c,
+      extra: fmt(c, (invoiceTotals({ sub, discPct: S.disc, mode, rate, exportIgst: true }).taxes[0] || { amount: 0 }).amount), date: fd }) : null;
+    const tot = invoiceTotals({ sub, discPct: S.disc, deposit: S.dep, mode, rate, exportIgst: !!(ex && ex.igst) });
     const dueDate = S.due === 'receipt' ? S.issue : DUE_DAYS[S.due] ? add(S.issue, DUE_DAYS[S.due]) : (S.dueCustom || S.issue);
     const dueSub = DUE_SUB[S.due];
     const dueLine = S.due === 'receipt' ? 'Payment is due on receipt.' : DUE_DAYS[S.due] ? `Payment is due within ${DUE_DAYS[S.due]} days (by ${fd(dueDate)}).` : `Payment is due by ${fd(dueDate)}.`;
@@ -389,11 +403,11 @@ class Component extends DCLogic {
       items: items.map(it => ({ desc: it.descTxt, qty: it.qty, rate: it.rateTxt, amount: it.amtTxt })),
       subtotal: fmt(c, sub), discount: S.disc > 0 ? { pct: S.disc, amount: fmt(c, tot.discount) } : undefined,
       taxes, total: showTotal ? fmt(c, tot.total) : undefined, deposit: S.dep > 0 ? fmt(c, S.dep) : undefined,
-      amountDue: fmt(c, tot.due), words, taxNote: tax ? taxNote(mode) : '',
+      amountDue: fmt(c, tot.due), words, taxNote: tax ? taxNote(mode, ex ? ex.note : {}) : '',
       signature: me.sig ? { name: me.name, img: me.sig } : undefined,
       pay: payGroups.map(g => ({ label: g.label, rows: g.rows, link: g.isLink ? g.link : undefined })), notes: S.notes
     };
-    return { num: S.num, to: (to.contact || '').trim(), subject, body, pdfData, act, payGroups, items, sub, tot, taxes, showTotal, words, mode, dueDate, dueSub, meIds, toIds, sac };
+    return { num: S.num, to: (to.contact || '').trim(), subject, body, pdfData, act, payGroups, items, sub, tot, taxes, showTotal, words, mode, dueDate, dueSub, meIds, toIds, sac, ex, rate };
   }
   renderVals() {
     const S = this.state, c = S.cur, B = this.build(S), errs = { ...fieldErrors(S), ...usPayoutErrors(S.pay) }, live = this.serverNums(), tax = indianTax();
@@ -408,8 +422,13 @@ class Component extends DCLogic {
         F('me', 'address', 'Address', '', '1 / -1'),
         ...(tax ? [F('me', 'pan', 'PAN', 'ABCDE1234F', 'auto', '', { on: e => this.setState({ me: { ...this.state.me, pan: tidy.code(e.target.value).slice(0, 10) } }), hint: "Printed for the brand's TDS" }),
         { label: 'GST', kind: 'seg', value: !!S.me.gstReg, options: [[false, 'Not registered'], [true, 'Registered']], span: 'auto',
-          pick: v => this.setState(s => ({ me: { ...s.me, gstReg: v } })), hint: S.me.gstReg ? '18% GST is added to the invoice' : 'The invoice says "Not registered under GST"' },
+          pick: v => this.setState(s => ({ me: { ...s.me, gstReg: v } })), hint: S.me.gstReg ? B.rate + '% GST is added to the invoice' : 'The invoice says "Not registered under GST"' },
         ...(S.me.gstReg ? [F('me', 'gstin', 'GSTIN', '27ABCDE1234F1Z5', 'auto', '', { on: this.onGstin('me') })] : []),
+        // GST rate (migration 21), saved to the account after typing pauses.
+        ...(S.me.gstReg && live ? [{ label: 'GST rate (%)', value: S.gstRate, ph: '18', span: 'auto', im: 'decimal', err: Number(S.gstRate) > 0 && Number(S.gstRate) <= 40 ? '' : 'Between 0 and 40',
+          on: e => { const v = e.target.value.replace(/[^d.]/g, '').slice(0, 5); this.setState({ gstRate: v }); const n = Number(v);
+            if (this._profileId && n > 0 && n <= 40) { clearTimeout(this._gr); this._gr = setTimeout(() => updateGstRate(this._profileId, n).then(() => { this._gstRate = n; }, e2 => { console.error(e2); this.note("Couldn't save the GST rate."); }), 800); } },
+          hint: 'Most creator and advertising services are 18%. Confirm with your CA.' }] : []),
         F('me', 'sac', 'SAC code', 'e.g. ' + SAC_SUGGESTION, 'auto', '', { im: 'numeric', hint: 'Optional. Confirm the right code with your CA' })] : []),
         ...(live ? [{ label: 'Invoice number prefix', value: S.prefix, ph: 'INV', span: 'auto', err: errs.prefix || '',
           on: e => this.setState({ prefix: e.target.value.replace(/[^A-Za-z0-9]/g, '').slice(0, 5) }), hint: isUS() ? `Numbers look like ${(S.prefix || 'INV')}-${(S.issue || '2026').slice(0, 4)}-001` : `Numbers look like ${(S.prefix || 'INV')}/26-27/001` }] : []),
@@ -425,6 +444,9 @@ class Component extends DCLogic {
           ? [F('to', 'country', 'Country', '', 'auto', '', { kind: 'select', options: COUNTRIES, ph: 'Not set', on: this.onCountry,
               hint: tax && S.me.gstReg && S.to.country && S.to.country !== 'IN' ? LUT_NOTE : '' })] : []),
         F('to', 'address', 'Billing address', '', '1 / -1'),
+        // Export without a LUT covering the date (Phase 4e): IGST on by default, with what it means and a way to add the LUT.
+        ...(B.ex && B.ex.choice ? [{ label: 'IGST on this export', kind: 'seg', value: B.ex.choice.on, options: [[true, 'Charge IGST ' + B.rate + '%'], [false, "Don't charge"]], span: '1 / -1',
+          pick: v => this.setState({ igstOn: v }), warn: B.ex.choice.warn, link: live ? { href: (split ? '' : '/app') + '/money', label: 'Add LUT' } : null }] : []),
         ...(vis.poNumber ? [F('to', 'po', 'PO number', "The brand's purchase order, if they gave one", 'auto')] : [])
       ] }
     ];
