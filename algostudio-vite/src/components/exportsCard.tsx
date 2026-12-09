@@ -116,6 +116,11 @@ export function ExportsCard({ x }: { x?: ExportsCardVM | null }) {
           <span style={WARN}>Sent without IGST and no LUT on file for that year. Add the LUT for that year (pick the year above) to clear these.</span>
           {s.openSkips.map(k => <span key={k.invoice} style={{ fontSize: '14px', fontWeight: 700 }}>{k.invoice}<span style={MUTED}> · {k.billedTo || 'brand not recorded'} · {x.date(k.issuedOn)} · {fyLabel(k.fy)}</span></span>)}
         </div>) : null}
+      {s.lateSkips.length ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+          <span style={{ ...MUTED, color: '#5E5E66' }}>LUT filed after these invoices: keep records in case condonation is needed.</span>
+          {s.lateSkips.map(k => <span key={k.invoice} style={{ fontSize: '14px', fontWeight: 700 }}>{k.invoice}<span style={MUTED}> · {k.billedTo || 'brand not recorded'} · {x.date(k.issuedOn)} · LUT filed {s.lut && s.lut.fy === k.fy && s.lut.filedOn ? x.date(s.lut.filedOn) : 'later'}</span></span>)}
+        </div>) : null}
       <span style={{ fontSize: '12px', fontWeight: 600, color: '#6B6B75' }}>{EXPORT_NOTE}</span>
     </section>
   );

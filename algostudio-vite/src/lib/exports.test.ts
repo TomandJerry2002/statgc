@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { effectiveRate, exportInvoice, exportSummary, exportYears, feesInInr, isForeign, lutCovers, type ExportReceipt } from '@/lib/exports';
+import { effectiveRate, exportInvoice, exportSummary, exportYears, feesInInr, inrEquivalent, isForeign, lutCovers, rbiRate, type ExportReceipt } from '@/lib/exports';
 
 const r = (id: string, date: string, amount: number, extra: Partial<ExportReceipt> = {}): ExportReceipt =>
   ({ id, date, amount, currency: 'USD', brand: 'Acme', project: 'Reel', ...extra });
@@ -94,5 +94,32 @@ describe('export invoice (Phase 4e)', () => {
   });
   it('a LUT for another year does not count', () => {
     expect(exportInvoice({ ...base, issue: '2027-04-02', luts: [{ fy: 2026 }], igstOn: true }).covered).toBe(false);
+  });
+});
+
+describe('late LUT and the INR line', () => {
+  const skips = [
+    { invoice: 'INV/26-27/001', issuedOn: '2026-04-20', fy: 2026 },
+    { invoice: 'INV/26-27/002', issuedOn: '2026-06-01', fy: 2026 },
+  ];
+  it('a LUT filed after an invoice does not clear it: it moves to the late list; one filed before clears it', () => {
+    const s = exportSummary(2026, [], [{ fy: 2026, filedOn: '2026-05-01' }], skips);
+    expect(s.openSkips).toEqual([]);
+    expect(s.lateSkips.map(k => k.invoice)).toEqual(['INV/26-27/001']);
+    expect(exportSummary(2026, [], [{ fy: 2026, filedOn: '2026-04-01' }], skips).lateSkips).toEqual([]);
+    expect(exportSummary(2026, [], [{ fy: 2026 }], skips).lateSkips).toEqual([]);   // no filed date recorded: treated as covering
+  });
+  it('INR equivalent at the entered rate; nothing for rupee invoices or without a rate', () => {
+    expect(inrEquivalent({ currency: 'USD', taxable: 1000, igst: 180, rate: 84.1234, date: '9 Dec 2026' }))
+      .toBe('Equivalent in INR at 84.1234 INR per USD (RBI reference rate, 9 Dec 2026): taxable value INR 84,123.40, IGST INR 15,142.21.');
+    expect(inrEquivalent({ currency: 'INR', taxable: 1000, igst: 180, rate: 1, date: 'x' })).toBe('');
+    expect(inrEquivalent({ currency: 'USD', taxable: 1000, igst: 180, rate: null, date: 'x' })).toBe('');
+  });
+  it('rate as typed', () => {
+    expect(rbiRate('84.1234')).toBe(84.1234);
+    expect(rbiRate('₹ 84.12345')).toBe(84.1235);
+    expect(rbiRate('')).toBeNull();
+    expect(rbiRate('0')).toBeNull();
+    expect(rbiRate('abc')).toBeNull();
   });
 });

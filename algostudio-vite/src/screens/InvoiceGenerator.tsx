@@ -6,7 +6,7 @@ import { supabase } from '@/lib/supabase';
 import { Loader } from '@/lib/auth';
 import { getMyProfile, updateGstRate } from '@/data/profile';
 import { listLuts, addSkip } from '@/data/exports';
-import { exportInvoice } from '@/lib/exports';
+import { exportInvoice, inrEquivalent, rbiRate } from '@/lib/exports';
 import { dealForInvoice } from '@/data/invoice';
 import { updateDeal } from '@/data/deals';
 import { split } from '@/lib/hosts';
@@ -333,6 +333,7 @@ class Component extends DCLogic {
     if (errs.length) return 'Fix the highlighted fields first: ' + errs[0];
     if (taxMode({ registered: indianTax() && !!S.me.gstReg, creatorState: S.me.state, brandState: S.to.state }) === 'unknown')
       return "Pick your state and the brand's state so GST can be worked out.";
+    if (this.build(S).needsInr && !rbiRate(S.rbiRate)) return 'Add the RBI reference rate for the invoice date, so the invoice shows the IGST in rupees.';
     return '';
   }
   // The invoice keeps its number for good: taken from the account the first time it's downloaded or emailed.
@@ -381,6 +382,9 @@ class Component extends DCLogic {
     const ex = mode === 'export' ? exportInvoice({ issue: S.issue, luts: this._luts || [], igstOn: S.igstOn !== false, rate, currency: c,
       extra: fmt(c, (invoiceTotals({ sub, discPct: S.disc, mode, rate, exportIgst: true }).taxes[0] || { amount: 0 }).amount), date: fd }) : null;
     const tot = invoiceTotals({ sub, discPct: S.disc, deposit: S.dep, mode, rate, exportIgst: !!(ex && ex.igst) });
+    // IGST on a foreign-currency export: the taxable value and IGST in rupees at the RBI reference rate the creator enters.
+    const needsInr = !!(ex && ex.igst && c !== 'INR');
+    const inrLine = needsInr ? inrEquivalent({ currency: c, taxable: tot.taxable, igst: (tot.taxes[0] || { amount: 0 }).amount, rate: rbiRate(S.rbiRate), date: fd(S.issue) }) : '';
     const dueDate = S.due === 'receipt' ? S.issue : DUE_DAYS[S.due] ? add(S.issue, DUE_DAYS[S.due]) : (S.dueCustom || S.issue);
     const dueSub = DUE_SUB[S.due];
     const dueLine = S.due === 'receipt' ? 'Payment is due on receipt.' : DUE_DAYS[S.due] ? `Payment is due within ${DUE_DAYS[S.due]} days (by ${fd(dueDate)}).` : `Payment is due by ${fd(dueDate)}.`;
@@ -403,11 +407,11 @@ class Component extends DCLogic {
       items: items.map(it => ({ desc: it.descTxt, qty: it.qty, rate: it.rateTxt, amount: it.amtTxt })),
       subtotal: fmt(c, sub), discount: S.disc > 0 ? { pct: S.disc, amount: fmt(c, tot.discount) } : undefined,
       taxes, total: showTotal ? fmt(c, tot.total) : undefined, deposit: S.dep > 0 ? fmt(c, S.dep) : undefined,
-      amountDue: fmt(c, tot.due), words, taxNote: tax ? taxNote(mode, ex ? ex.note : {}) : '',
+      amountDue: fmt(c, tot.due), words, taxNote: tax ? [taxNote(mode, ex ? ex.note : {}), inrLine].filter(Boolean).join(' ') : '',
       signature: me.sig ? { name: me.name, img: me.sig } : undefined,
       pay: payGroups.map(g => ({ label: g.label, rows: g.rows, link: g.isLink ? g.link : undefined })), notes: S.notes
     };
-    return { num: S.num, to: (to.contact || '').trim(), subject, body, pdfData, act, payGroups, items, sub, tot, taxes, showTotal, words, mode, dueDate, dueSub, meIds, toIds, sac, ex, rate };
+    return { num: S.num, to: (to.contact || '').trim(), subject, body, pdfData, act, payGroups, items, sub, tot, taxes, showTotal, words, mode, dueDate, dueSub, meIds, toIds, sac, ex, rate, needsInr, inrLine };
   }
   renderVals() {
     const S = this.state, c = S.cur, B = this.build(S), errs = { ...fieldErrors(S), ...usPayoutErrors(S.pay) }, live = this.serverNums(), tax = indianTax();
@@ -447,6 +451,9 @@ class Component extends DCLogic {
         // Export without a LUT covering the date (Phase 4e): IGST on by default, with what it means and a way to add the LUT.
         ...(B.ex && B.ex.choice ? [{ label: 'IGST on this export', kind: 'seg', value: B.ex.choice.on, options: [[true, 'Charge IGST ' + B.rate + '%'], [false, "Don't charge"]], span: '1 / -1',
           pick: v => this.setState({ igstOn: v }), warn: B.ex.choice.warn, link: live ? { href: (split ? '' : '/app') + '/money', label: 'Add LUT' } : null }] : []),
+        ...(B.needsInr ? [{ label: 'RBI reference rate (₹ per ' + S.cur + ', ' + fd(S.issue) + ')', value: S.rbiRate || '', ph: 'e.g. 84.1234', span: 'auto', im: 'decimal',
+          on: e => this.setState({ rbiRate: e.target.value.replace(/[^\d.]/g, '').slice(0, 10) }), err: rbiRate(S.rbiRate) ? '' : 'Needed for the rupee amounts on the invoice',
+          hint: 'The RBI reference rate for the invoice date. The invoice shows the taxable value and IGST in rupees at this rate; confirm with your CA.' }] : []),
         ...(vis.poNumber ? [F('to', 'po', 'PO number', "The brand's purchase order, if they gave one", 'auto')] : [])
       ] }
     ];

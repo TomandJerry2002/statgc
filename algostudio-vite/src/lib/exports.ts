@@ -47,6 +47,7 @@ export type ExportSummary = {
   feesInr: number;                                   // fees converted to rupees
   unconverted: ExportReceipt[];                      // fees in a foreign currency on receipts without INR credited
   openSkips: Skip[];                                 // invoices without IGST in a year that has no LUT (any year, not just this one)
+  lateSkips: Skip[];                                 // the year has a LUT, but it was filed after the invoice: not covered, kept in view
 };
 
 /** Everything the Exports card shows for one financial year. Open skips are listed across all years until their LUT is entered. */
@@ -61,6 +62,8 @@ export function exportSummary(fy: number, receipts: ExportReceipt[], luts: Lut[]
     creditedInr: inYear.reduce((a, r) => a + (r.creditedInr || 0), 0),
     feesInr: Math.round(feesInr * 100) / 100, unconverted,
     openSkips: skips.filter(s => !withLut.has(s.fy)).sort((a, b) => a.issuedOn.localeCompare(b.issuedOn)),
+    // A LUT only covers exports on or after its filed date; earlier ones may need condonation, so they stay listed.
+    lateSkips: skips.filter(s => withLut.has(s.fy) && !lutCovers(luts.find(l => l.fy === s.fy), s.issuedOn)).sort((a, b) => a.issuedOn.localeCompare(b.issuedOn)),
   };
 }
 
@@ -93,3 +96,18 @@ export function exportInvoice(x: { issue: string; luts: Lut[]; igstOn: boolean; 
     },
   };
 }
+
+/**
+ * An IGST-charged export invoice in a foreign currency also states the taxable value and the IGST in rupees, at the
+ * RBI reference rate for the invoice date (the creator enters it). Returns the line, or '' when not needed or no rate yet.
+ * Wording to be confirmed with a CA.
+ */
+export function inrEquivalent(x: { currency: string; taxable: number; igst: number; rate: number | null; date: string }): string {
+  if (x.currency === 'INR' || !x.rate || !(x.rate > 0)) return '';
+  // 'INR', not '₹': the PDF's note font has no rupee sign, and the code is unambiguous on a tax document.
+  const inr = (n: number) => 'INR ' + (Math.round(n * x.rate! * 100) / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return `Equivalent in INR at ${x.rate} INR per ${x.currency} (RBI reference rate, ${x.date}): taxable value ${inr(x.taxable)}, IGST ${inr(x.igst)}.`;
+}
+
+/** The rate as typed: a positive number with up to 4 decimals, or null. */
+export const rbiRate = (v: string | number | null | undefined) => { const n = Number(String(v ?? '').replace(/[,\s₹]/g, '')); return Number.isFinite(n) && n > 0 && n < 100000 ? Math.round(n * 10000) / 10000 : null; };

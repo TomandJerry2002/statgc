@@ -8,7 +8,7 @@ import { barterStatus, VALUE_TIP, okLink, productTotal, fyStart, tdsView, formNo
 import { Notes, TdsTracker, FyProductCard } from '@/components/barterNotes';
 import { EstTaxCard, NecBadge, K1099Note, TaxFormField, CountrySelect } from '@/components/taxNotes';
 import { ExportsCard } from '@/components/exportsCard';
-import { exportSummary, exportYears, isForeign, exportInvoice } from '@/lib/exports';
+import { exportSummary, exportYears, isForeign, exportInvoice, inrEquivalent, rbiRate } from '@/lib/exports';
 import { addSkip } from '@/data/exports';
 import { updateGstRate } from '@/data/profile';
 import { estTaxCard, k1099Note, necBadges, receiptsOf, taxFormField, taxFormBadge } from '@/lib/tax';
@@ -528,6 +528,10 @@ class Component extends DCLogic {
     const ex = mode === 'export' ? exportInvoice({ issue: iso(now), luts: S.luts || [], igstOn: I.igstOn !== false, rate, currency: cur,
       extra: money((invoiceTotals({ sub: total, mode, rate, exportIgst: true }).taxes[0] || { amount: 0 }).amount, cur), date: fdateL }) : null;
     const tot = invoiceTotals({ sub: total, mode, rate, exportIgst: !!(ex && ex.igst) });
+    // IGST on a foreign-currency export: the taxable value and IGST in rupees at the RBI reference rate (same as desktop).
+    const needsInr = !!(ex && ex.igst && cur !== 'INR');
+    const inrLine = needsInr ? inrEquivalent({ currency: cur, taxable: tot.taxable, igst: (tot.taxes[0] || { amount: 0 }).amount, rate: rbiRate(I.rbiRate), date: fdateL(iso(now)) }) : '';
+    const noteTxt = tax ? [taxNote(mode, ex ? ex.note : {}), inrLine].filter(Boolean).join(' ') : '';
     const taxes = tot.taxes.map(t => ({ label: t.label, amount: money(t.amount, cur) }));
     const pan = tidy.code(me.pan), gstin = tidy.code(me.gstin), bGstin = tidy.code(I.gstin);
     const meIds = !tax ? [] : (me.gstReg ? [gstin && 'GSTIN ' + gstin, pan && 'PAN ' + pan] : [pan && 'PAN ' + pan, 'Not registered under GST']).filter(Boolean);
@@ -545,7 +549,7 @@ class Component extends DCLogic {
         paper: tax ? 'A4' : INVOICE_DEFAULTS.US.paper, num, issue: fdateL(iso(now)), due: dueShow, dueSub: I.due === 'On receipt' ? '' : I.due, message: body,
         me: { name: S.name, address: me.address, ids: meIds }, to: { name: I.brand, legal: (I.legal || '').trim(), contact: I.email, address: I.address, ids: toIds },
         sac: tax ? tidy.sac(me.sac) : '', items: items.map(it => ({ desc: it.dShow, qty: it.q, rate: money(+it.r || 0, cur), amount: it.amt })),
-        subtotal: taxes.length ? money(total, cur) : undefined, taxes, total: undefined, amountDue: money(tot.due, cur), words, taxNote: tax ? taxNote(mode, ex ? ex.note : {}) : '',
+        subtotal: taxes.length ? money(total, cur) : undefined, taxes, total: undefined, amountDue: money(tot.due, cur), words, taxNote: noteTxt,
         signature: me.sig ? { name: S.name, img: me.sig } : undefined,
         pay: picked.map(m => ({ label: m.l, rows: rowsOf(m.k) }))
       };
@@ -580,6 +584,7 @@ class Component extends DCLogic {
       const list = sendErrors(errs, tax, usErrs);
       if (list.length) return 'Fix the highlighted fields first: ' + list[0];
       if (mode === 'unknown') return "Pick your state and the brand's state so GST can be worked out.";
+      if (needsInr && !rbiRate(I.rbiRate)) return 'Add the RBI reference rate for today, so the invoice shows the IGST in rupees.';
       return '';
     };
     // Download PDF, Email brand (Gmail) or another mail app: check, take the number, then act.
@@ -619,7 +624,9 @@ class Component extends DCLogic {
       // Export without a LUT covering today (Phase 4e): IGST on by default, what it means, and a way to add the LUT.
       ...(ex && ex.choice ? [{ label: 'IGST on this export', kind: 'seg', value: ex.choice.on, options: [[true, 'Charge IGST ' + rate + '%'], [false, "Don't charge"]],
         pick: v => this.setInv({ igstOn: v }), warn: ex.choice.warn,
-        link: this.props.live ? { label: 'Add LUT', go: () => { this.setState(s => ({ inv: null, invDraft: s.inv, tab: 'home', stack: [] })); this.say('Invoice saved as draft. Add the LUT in Exports.'); } } : null }] : [])
+        link: this.props.live ? { label: 'Add LUT', go: () => { this.setState(s => ({ inv: null, invDraft: s.inv, tab: 'home', stack: [] })); this.say('Invoice saved as draft. Add the LUT in Exports.'); } } : null }] : []),
+      ...(needsInr ? [F('RBI reference rate (₹ per ' + cur + ', ' + fdateL(iso(now)) + ')', I.rbiRate || '', e => this.setInv({ rbiRate: e.target.value.replace(/[^\d.]/g, '').slice(0, 10) }),
+        { ph: 'e.g. 84.1234', im: 'decimal', err: rbiRate(I.rbiRate) ? '' : 'Needed for the rupee amounts on the invoice', hint: 'The RBI reference rate for the invoice date. The invoice shows the taxable value and IGST in rupees at this rate; confirm with your CA.' })] : [])
     ];
     const meFields = [
       F('Your address', me.address, setMe('address')),
@@ -633,7 +640,7 @@ class Component extends DCLogic {
       ...(me.gstReg ? [F('GSTIN', me.gstin, e => { const v = tidy.code(e.target.value).slice(0, 15), st = gstinState(v); this.setState(s => ({ me: { ...s.me, gstin: v, ...(st ? { state: st } : {}), ...(st && !s.me.pan ? { pan: v.slice(2, 12) } : {}) } })); }, { ph: '27ABCDE1234F1Z5', err: errs['me.gstin'] || '' })] : [])])
     ];
     return { on: true, no, stepNum: step + 1, title: TITLES[step], s0: step === 0, s1: step === 1, s2: step === 2, s3: step === 3, brand: I.brand, email: I.email, brandShow: (I.legal || '').trim() || I.brand || 'Brand', total: money(tot.due, cur), dueShow, dated: fdateY(iso(now)), items, methods, picked,
-      brandFields, meFields, meIds: meIds.join('\n'), toIds: toIds.join('\n'), taxRows: taxes, words, taxNoteTxt: tax ? taxNote(mode, ex ? ex.note : {}) : '', savedNote: serverNo ? 'Saved to your account for every invoice.' : '',
+      brandFields, meFields, meIds: meIds.join('\n'), toIds: toIds.join('\n'), taxRows: taxes, words, taxNoteTxt: noteTxt, savedNote: serverNo ? 'Saved to your account for every invoice.' : '',
       pdf: () => send('pdf'),
       steps: STEPS.map((l, i) => ({ l, go: () => i <= step && this.setInv({ step: i }), bar: i <= step ? '#7E65D6' : '#E4DEF7', fg: i <= step ? '#15122B' : '#5E5E66' })),
       dues: ['On receipt', '15 days', '30 days', ...(dealExtrasFor({ region: shownRegion(), showExtraTerms: readExtras(this.uid), brandCountry: I.country }).paymentTerms || /^(45|60) /.test(I.due) ? ['45 days', '60 days'] : [])].map(l => { const on = I.due === l; return { l, on, go: () => this.setInv({ due: l }), bd: on ? '#7E65D6' : '#E4DEF7', bg: on ? '#EFEAFB' : '#FFFFFF', fg: on ? '#5B43BF' : '#15122B' }; }),
