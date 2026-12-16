@@ -109,7 +109,7 @@ class Component extends DCLogic {
         { k: 'Product', v: 'Creator deal desk', d: 'Draft, confirm, deliver and get paid on brand deals.' },
         { k: 'Scope', v: 'App, site, system', d: 'Mobile web app, desktop workspace, brand-side links, marketing site and the design system.' },
         { k: 'Breakpoints', v: '390 · 640 · 1024', d: 'Tab bar, then a 64 px rail, then a 240 px sidebar.' },
-        { k: 'Currency', v: '₹ first', d: 'Indian grouping, ₹ 1,25,000. Multi-currency later.' },
+        { k: 'Currency', v: '₹ first', d: 'Lakh grouping, ₹ 1,25,000. Multi-currency later.' },
       ],
       trackW: `${((stage + 1) / 9) * 100}%`,
       stages: STAGES.map((s, i) => {

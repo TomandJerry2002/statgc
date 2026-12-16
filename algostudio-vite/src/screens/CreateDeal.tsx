@@ -61,7 +61,7 @@ class Component extends DCLogic {
       Gh('Brand'), Fd('Brand name', 'Aster Skincare', { st: 'focus' }), Fd('Contact name', 'Meera'),
       Fd('Contact email', '', { ph: 'name@brand.com', msg: 'Meera gets a 6-digit code here when she answers your link.' }),
       Gh('Deliverables', '1 added'), Items([{ t: '1 Reel · Instagram', d: 'Content deadline 20 Apr 2026' }], 'Add deliverable'),
-      Gh('Payment'), Fd('Currency', '₹ Indian rupee (INR)', { icon: 'chevron-down' }), Fd('Amount', '35,000', { prefix: '₹' }),
+      Gh('Payment'), Fd('Currency', '₹ Rupee (INR)', { icon: 'chevron-down' }), Fd('Amount', '35,000', { prefix: '₹' }),
       Radios('When the brand pays', ['On a fixed date', 'Days after posting', 'Days after approval'], 0),
       Fd('Payment due date', '', { ph: 'Pick a date', icon: 'calendar' }),
       Sec('Recommended', 'Not needed to send, but they prevent most disagreements later.'),
