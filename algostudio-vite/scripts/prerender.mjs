@@ -85,6 +85,23 @@ const block = b =>
   : b.script ? `<figure><figcaption>${esc(b.label)}</figcaption><p>${md(b.script)}</p></figure>`
   : b.cta ? `<p><a href="${esc(b.href)}">${esc(b.cta)}</a></p>` : '';
 
+// /calculator: shared with src/calculator/screens.tsx (Landing)
+const calculatorBody = `
+<div data-prerender style="${T};max-width:1120px;margin:0 auto;padding:72px 24px;color:#0C0C0C">
+  <p><a href="/" style="color:#5A43B5">FlowGC</a> · UGC Rate Calculator</p>
+  <h1 style="font-family:Jost,sans-serif;font-weight:500;font-size:56px;line-height:1.05">Know what your UGC content is worth.</h1>
+  <p style="max-width:620px;color:#5C5D66;line-height:1.5">Calculate a fair rate for your content, production work, and usage rights. Get a clear starting point before sending your next brand quote.</p>
+  <p><a href="/calculator">Calculate my rate</a>. Free. Built for Indian UGC creators.</p>
+  <h2 style="font-family:Jost,sans-serif;font-weight:500">What goes into your rate</h2>
+  <ul>
+    <li><strong>Your content</strong>: what you’re making, how many and how long.</li>
+    <li><strong>Production</strong>: scripting, concepts, filming and editing.</li>
+    <li><strong>Usage rights</strong>: where the brand runs it, for how long, and paid ads.</li>
+    <li><strong>Extras and costs</strong>: revisions, rush delivery, exclusivity and expenses.</li>
+  </ul>
+  <p>You get a minimum, recommended and premium rate in rupees, and a rate card PDF you can send to the brand.</p>
+</div>`;
+
 const blogBody = `
 <div data-prerender style="${T};max-width:720px;margin:0 auto;padding:72px 24px;color:#2E2E33">
   <p><a href="/" style="color:#5A43B5">FlowGC</a></p>
@@ -143,6 +160,9 @@ const routes = [
   { path: '/privacy', title: 'Privacy Policy · FlowGC', desc: 'How FlowGC collects, uses and protects your data, and the rights you have over it.', body: privacyBody, priority: '0.3' },
   { path: '/terms', title: 'Terms and Conditions · FlowGC', desc: 'The terms for using the FlowGC website, web app and mobile app.', body: legal('Terms and Conditions', 'These terms cover your use of the FlowGC website, web app and mobile app.'), priority: '0.3' },
   { path: '/data', title: 'Data Collection · FlowGC', desc: 'Every type of data FlowGC collects, why, who it is shared with and how long it is kept.', body: legal('Data Collection', 'A plain list of the data FlowGC collects, why we need it, who processes it and how long we keep it.'), priority: '0.3' },
+  { path: '/calculator', title: 'UGC Rate Calculator for Indian creators · FlowGC', desc: 'Free UGC rate calculator for Indian creators. Price your content, production work and usage rights in rupees, and download a rate card for your next brand quote.', body: calculatorBody, priority: '0.8',
+    ld: [{ '@context': 'https://schema.org', '@type': 'WebApplication', name: 'FlowGC UGC Rate Calculator', url: SITE + '/calculator', applicationCategory: 'BusinessApplication', operatingSystem: 'Web', inLanguage: 'en-IN',
+      offers: { '@type': 'Offer', price: '0', priceCurrency: 'INR' }, publisher: { '@type': 'Organization', name: 'FlowGC', url: SITE + '/' } }] },
   { path: '/blog', title: 'Blog · FlowGC', desc: 'Rates, payment terms, GST and TDS, and what to do when a brand pays late. Written for creators in India.', body: blogBody, priority: '0.7' },
   ...POSTS.map(p => ({ path: '/blog/' + p.slug, title: p.title + ' · FlowGC', desc: p.summary, body: postBody(p), priority: '0.6', type: 'article',
     ld: [{ '@context': 'https://schema.org', '@type': 'BlogPosting', headline: p.title, description: p.summary,
