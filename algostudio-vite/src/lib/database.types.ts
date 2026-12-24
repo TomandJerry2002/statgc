@@ -752,6 +752,10 @@ export type Database = {
       }
     }
     Functions: {
+      calc_claim_signup: {
+        Args: { p_session: string | null; p_ref: string | null }
+        Returns: undefined
+      }
       claim_invoice_number: { Args: { p_issue_on: string }; Returns: string }
       claim_invoice_number_cy: { Args: { p_issue_on: string }; Returns: string }
       compute_deal_status: {

@@ -56,6 +56,7 @@ const appRoutes = [
   { path: '/privacy', element: <Away to={SITE_ORIGIN + '/privacy'} /> },
   { path: '/terms', element: <Away to={SITE_ORIGIN + '/terms'} /> },
   { path: '/data', element: <Away to={SITE_ORIGIN + '/data'} /> },
+  { path: '/calculator', element: <Away to={SITE_ORIGIN + '/calculator'} /> },
   { path: '/*', element: dashboard('') },
 ];
 // Old /app/... links on the app host drop the prefix.
@@ -74,6 +75,8 @@ const siteRoutes = [
   { path: '/close-up', element: screen(() => import('./screens/FlowGCCloseUp')) },
   { path: '/blog', element: page(() => import('./pages/Blog')) },
   { path: '/blog/:slug', element: page(() => import('./pages/BlogPost')) },
+  // Public UGC rate calculator: no sign-in. Coach links add ?ref=code.
+  { path: '/calculator', element: page(() => import('./calculator/Calculator')) },
   ...(split ? [
     { path: '/login', element: toApp('/login') },
     { path: '/app/*', element: <Away to={() => APP_ORIGIN + (location.pathname.replace(/^\/app/, '') || '/')} /> },

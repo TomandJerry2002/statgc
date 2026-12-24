@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from './supabase';
 import { DASH } from './hosts';
+import { claimSignupSource } from '../calculator/attribution';
 
 type Status = 'loading' | 'in' | 'out';
 
@@ -47,6 +48,8 @@ export function RequireSession({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (status === 'out') navigate(authError ? '/login?error=' + encodeURIComponent(authError) : '/login', { replace: true });
+    // Signed in after arriving from the rate calculator: link the referral to this account (no-op otherwise).
+    if (status === 'in') claimSignupSource();
   }, [status, navigate, authError]);
 
   if (status !== 'in') return <Loader />;
