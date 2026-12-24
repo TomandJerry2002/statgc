@@ -225,23 +225,27 @@
 .fg-prev .acts{display:flex;flex-direction:column;gap:10px}
 .fg-paper{box-shadow:0 1px 2px rgba(17,14,33,.1),0 16px 40px rgba(17,14,33,.12);width:794px;background:#fff}
 
-/* Rate card (A4 at 96dpi). lib/pdf.js draws the same layout. */
-.fg .rc{box-sizing:border-box;width:794px;min-height:1123px;padding:60px 64px 48px;display:flex;flex-direction:column;line-height:1.45;font-variant-numeric:tabular-nums}
-.rc-top{display:flex;justify-content:space-between;align-items:center;font-size:16px;color:var(--muted)}
-.rc-top img{display:block;height:28px;width:auto}
-.fg .rc-name{margin-top:60px;font-family:var(--display);font-weight:500;font-size:60px;line-height:1.02;letter-spacing:-.025em;overflow-wrap:anywhere}
-.fg .rc-sub{margin-top:10px;font-size:19px;color:var(--muted)}
-.rc-row{margin-top:26px;padding-top:18px;border-top:1px solid #D5D5DC;display:grid;grid-template-columns:190px minmax(0,1fr);gap:24px}
-.rc-row.first{margin-top:48px;border-color:var(--ink)}
-.rc-row h3{font-size:17px;font-weight:600}
+/* Rate card (A4 at 96dpi). pdf.tsx draws the same layout: change both together. */
+.fg .rc{--rc-violet:#6D55C9;--rc-violet-d:#5A43B5;--rc-tint:#F4F1FF;--rc-rule:#E4DFF5;--rc-ink:#15122B;--rc-muted:#5E5B70;
+  box-sizing:border-box;width:794px;min-height:1123px;display:flex;flex-direction:column;line-height:1.45;color:var(--rc-ink);font-variant-numeric:tabular-nums}
+.rc-head{background:var(--rc-tint);border-top:8px solid var(--rc-violet);padding:44px 64px 40px}
+.rc-top{display:flex;justify-content:space-between;align-items:center;font-size:16px;color:var(--rc-muted)}
+.fg .rc-name{margin-top:52px;font-family:var(--display);font-weight:500;font-size:56px;line-height:1.04;letter-spacing:-.025em;overflow-wrap:anywhere}
+.fg .rc-sub{margin-top:8px;font-size:19px;color:var(--rc-violet-d)}
+.rc-body{padding:12px 64px 0}
+.rc-row{margin-top:24px;padding-top:20px;border-top:1px solid var(--rc-rule);display:grid;grid-template-columns:190px minmax(0,1fr);gap:24px}
+.rc-row.first{margin-top:24px;border:0;padding-top:12px}
+.rc-row h3{font-size:15px;font-weight:700;letter-spacing:.02em;color:var(--rc-violet-d)}
 .rc-row>div{display:flex;flex-direction:column;gap:8px}
 .rc-line{display:flex;justify-content:space-between;gap:20px;font-size:19px}
 .rc-line>:last-child{white-space:nowrap}
-.rc .dim,.rc-note{color:var(--muted)}
+.rc .dim,.rc-note{color:var(--rc-muted)}
 .rc-note{font-size:16px}
-.rc-total{margin-top:auto;padding-top:24px;font-size:19px;font-weight:500}
-.rc-total strong{display:block;margin-top:2px;font-family:var(--display);font-weight:500;font-size:104px;line-height:1;letter-spacing:-.04em}
-.rc-foot{display:flex;justify-content:space-between;gap:24px;margin-top:20px;padding-top:18px;border-top:4px solid var(--gold);font-size:16px;font-weight:400;color:var(--muted)}
+.rc-total{margin:auto 64px 0;padding:28px 36px 32px;border-radius:20px;background:var(--rc-violet);color:#fff}
+.rc-total p{font-size:18px;font-weight:500;color:#E4DEFF}
+.rc-total strong{display:block;margin-top:4px;font-family:var(--display);font-weight:500;font-size:88px;line-height:1;letter-spacing:-.035em}
+.rc-foot{display:flex;justify-content:space-between;gap:24px;padding:20px 64px 44px;font-size:15px;color:var(--rc-muted)}
+.rc-foot>:first-child{max-width:420px}
 
 @container (max-width:1179px){
   .fg-prev{grid-template-columns:minmax(0,1fr);justify-items:center;gap:40px}

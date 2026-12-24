@@ -19,25 +19,28 @@ Font.register({ family: 'Rupee', fonts: [
 Font.registerHyphenationCallback((w) => [w]);
 
 type Card = ReturnType<typeof rateCard>;
-const INK = '#0C0C0C', MUTED = '#5C5D66', RULE = '#D5D5DC', GOLD = '#E4A848';
+const INK = '#15122B', MUTED = '#5E5B70', VIOLET = '#6D55C9', VIOLET_D = '#5A43B5', TINT = '#F4F1FF', RULE = '#E4DFF5';
 const px = (n: number) => n * 0.75;
 
 const s = StyleSheet.create({
-  page: { fontFamily: 'Satoshi', color: INK, padding: `${px(60)}pt ${px(64)}pt ${px(48)}pt`, flexDirection: 'column', fontSize: px(19), lineHeight: 1.45 },
+  page: { fontFamily: 'Satoshi', color: INK, fontSize: px(19), lineHeight: 1.45, flexDirection: 'column' },
+  head: { backgroundColor: TINT, borderTop: `${px(8)}pt solid ${VIOLET}`, padding: `${px(44)}pt ${px(64)}pt ${px(40)}pt` },
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', fontSize: px(16), color: MUTED },
   brand: { flexDirection: 'row', alignItems: 'center', gap: px(8), color: INK, fontWeight: 700, fontSize: px(20) },
-  name: { marginTop: px(60), fontFamily: 'Jost', fontWeight: 500, lineHeight: 1.05 },
-  sub: { marginTop: px(10), color: MUTED },
-  row: { marginTop: px(26), paddingTop: px(18), borderTop: `1pt solid ${RULE}`, flexDirection: 'row', gap: px(24) },
-  first: { marginTop: px(48), borderTopColor: INK },
-  h3: { width: px(190), fontSize: px(17), fontWeight: 700 },
+  name: { marginTop: px(52), fontFamily: 'Jost', fontWeight: 500, lineHeight: 1.05 },
+  sub: { marginTop: px(16), color: VIOLET_D },
+  body: { padding: `${px(12)}pt ${px(64)}pt 0` },
+  row: { marginTop: px(24), paddingTop: px(20), borderTop: `1pt solid ${RULE}`, flexDirection: 'row', gap: px(24) },
+  first: { borderTopWidth: 0, paddingTop: px(12) },
+  h3: { width: px(190), fontSize: px(15), fontWeight: 700, letterSpacing: 0.3, color: VIOLET_D },
   col: { flex: 1, gap: px(8) },
   line: { flexDirection: 'row', justifyContent: 'space-between', gap: px(20) },
   dim: { color: MUTED },
   note: { color: MUTED, fontSize: px(16) },
-  total: { marginTop: 'auto', paddingTop: px(24), fontWeight: 500 },
-  amount: { marginTop: px(2), fontSize: px(104), lineHeight: 1, flexDirection: 'row' },
-  foot: { marginTop: px(20), paddingTop: px(18), borderTop: `${px(4)}pt solid ${GOLD}`, flexDirection: 'row', justifyContent: 'space-between', gap: px(24), fontSize: px(16), fontWeight: 400, color: MUTED },
+  total: { marginTop: 'auto', marginHorizontal: px(64), padding: `${px(28)}pt ${px(36)}pt ${px(32)}pt`, borderRadius: px(20), backgroundColor: VIOLET, color: '#FFFFFF' },
+  totalLabel: { fontSize: px(18), fontWeight: 500, color: '#E4DEFF' },
+  amount: { marginTop: 0, fontSize: px(88), lineHeight: 1, flexDirection: 'row' },
+  foot: { flexDirection: 'row', justifyContent: 'space-between', gap: px(24), padding: `${px(20)}pt ${px(64)}pt ${px(44)}pt`, fontSize: px(15), color: MUTED },
 });
 
 const LATIN = /^[ -ɏ–-”·]*$/;
@@ -62,54 +65,59 @@ const Rupees = ({ n }: { n: number }) => (
 function CardDoc({ c }: { c: Card }) {
   const maxW = px(794 - 128);
   // Long names shrink to fit one line, like the preview. Jost averages about 0.55em per character.
-  const size = Math.min(px(60), maxW / Math.max(1, c.heading.length * 0.55));
-  const img = LATIN.test(c.heading) ? null : textImage(c.heading, px(60));
+  const size = Math.min(px(56), maxW / Math.max(1, c.heading.length * 0.55));
+  const img = LATIN.test(c.heading) ? null : textImage(c.heading, px(56));
   const fit = img ? Math.min(1, maxW / img.w) : 1;
   const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
   return (
     <Document title={`${c.heading}: UGC rate card`} creator="FlowGC UGC Rate Calculator" producer="FlowGC">
       <Page size="A4" style={s.page}>
-        <View style={s.top}>
-          <View style={s.brand}><Image src={at('/assets/logo-as.png')} style={{ width: px(26), height: px(26) }} /><Text>FlowGC</Text></View>
-          <Text>{longDate()}</Text>
+        <View style={s.head}>
+          <View style={s.top}>
+            <View style={s.brand}><Image src={at('/assets/logo-as.png')} style={{ width: px(26), height: px(26) }} /><Text>FlowGC</Text></View>
+            <Text>{longDate()}</Text>
+          </View>
+          {img
+            ? <Image src={img.src} style={{ marginTop: px(46), width: img.w * fit, height: img.h * fit }} />
+            : <Text style={[s.name, { fontSize: size }]}>{c.heading}</Text>}
+          <Text style={s.sub}>{c.sub}</Text>
         </View>
-        {img
-          ? <Image src={img.src} style={{ marginTop: px(52), width: img.w * fit, height: img.h * fit }} />
-          : <Text style={[s.name, { fontSize: size }]}>{c.heading}</Text>}
-        <Text style={s.sub}>{c.sub}</Text>
 
-        <View style={[s.row, s.first]}>
-          <Text style={s.h3}>Deliverables</Text>
-          <View style={s.col}>
-            {c.deliverables.map((d) => <View key={d.label} style={s.line}><Text>{cap(d.label)}</Text><Text style={s.dim}>{d.detail}</Text></View>)}
+        <View style={s.body}>
+          <View style={[s.row, s.first]}>
+            <Text style={s.h3}>Deliverables</Text>
+            <View style={s.col}>
+              {c.deliverables.map((d) => <View key={d.label} style={s.line}><Text>{cap(d.label)}</Text><Text style={s.dim}>{d.detail}</Text></View>)}
+            </View>
           </View>
-        </View>
-        <View style={s.row}>
-          <Text style={s.h3}>Usage rights</Text>
-          <View style={s.col}>
-            <Text>{c.usage}</Text>
-            {c.addOns.map((x) => <Text key={x} style={s.note}>{x}</Text>)}
-          </View>
-        </View>
-        {c.services.length > 0 && (
           <View style={s.row}>
-            <Text style={s.h3}>Also included</Text>
-            <View style={s.col}>{c.services.map((x) => <Text key={x}>{x}</Text>)}</View>
+            <Text style={s.h3}>Usage rights</Text>
+            <View style={s.col}>
+              <Text>{c.usage}</Text>
+              {c.addOns.map((x) => <Text key={x} style={s.note}>{x}</Text>)}
+            </View>
           </View>
-        )}
+          {c.services.length > 0 && (
+            <View style={s.row}>
+              <Text style={s.h3}>Also included</Text>
+              <View style={s.col}>{c.services.map((x) => <Text key={x}>{x}</Text>)}</View>
+            </View>
+          )}
+        </View>
 
         <View style={s.total}>
-          <Text>Project quote</Text>
+          <Text style={s.totalLabel}>Project quote</Text>
           <View style={s.amount}><Rupees n={c.total} /></View>
-          <View style={s.foot}>
-            <Text style={{ maxWidth: px(420) }}>One round of revisions included. Usage beyond this period can be renewed for a fee.</Text>
-            <Text>Made with FlowGC · flowgc.co</Text>
-          </View>
+        </View>
+        <View style={s.foot}>
+          <Text style={{ maxWidth: px(420) }}>One round of revisions included. Usage beyond this period can be renewed for a fee.</Text>
+          <Text>Made with FlowGC · flowgc.co</Text>
         </View>
       </Page>
     </Document>
   );
 }
+
 
 export async function downloadRateCard(c: Card) {
   const blob = await pdf(<CardDoc c={c} />).toBlob();

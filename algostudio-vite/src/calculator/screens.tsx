@@ -330,9 +330,12 @@ function RateCard({ a, r, rate }: { a: Answers; r: Result; rate: CardRate }) {
   const c = rateCard(a, r, rate);
   return (
     <article className="rc">
-      <div className="rc-top"><Logo /><span>{longDate()}</span></div>
-      <h2 className="rc-name">{c.heading}</h2>
-      <p className="rc-sub">{c.sub}</p>
+      <header className="rc-head">
+        <div className="rc-top"><Logo /><span>{longDate()}</span></div>
+        <h2 className="rc-name">{c.heading}</h2>
+        <p className="rc-sub">{c.sub}</p>
+      </header>
+      <div className="rc-body">
       <section className="rc-row first">
         <h3>Deliverables</h3>
         <div>{c.deliverables.map((d) => <p key={d.label} className="rc-line"><span>{d.label[0].toUpperCase() + d.label.slice(1)}</span><span className="dim">{d.detail}</span></p>)}</div>
@@ -350,11 +353,12 @@ function RateCard({ a, r, rate }: { a: Answers; r: Result; rate: CardRate }) {
           <div>{c.services.map((x) => <p key={x} className="rc-line"><span>{x}</span></p>)}</div>
         </section>
       )}
+      </div>
       <div className="rc-total">
         <p>Project quote</p>
         <strong>{inr(c.total)}</strong>
-        <div className="rc-foot"><span>One round of revisions included. Usage beyond this period can be renewed for a fee.</span><span>Made with FlowGC · flowgc.co</span></div>
       </div>
+      <div className="rc-foot"><span>One round of revisions included. Usage beyond this period can be renewed for a fee.</span><span>Made with FlowGC · flowgc.co</span></div>
     </article>
   );
 }
