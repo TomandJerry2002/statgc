@@ -390,3 +390,13 @@
   .fg-sum dl>div{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
   .fg-floor{max-width:none}
 }
+
+/* Rate card screen: which rate goes on the card, and the name field on the grey panel */
+.fg-rates{display:flex;flex-direction:column;gap:8px}
+.fg .fg-rates button{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;padding:0 16px;border-radius:12px;box-shadow:inset 0 0 0 1px #C9C9D3;font-size:16px;font-weight:500;transition:box-shadow .18s,background-color .18s,transform .22s var(--out)}
+.fg .fg-rates button b{font-weight:600;font-variant-numeric:tabular-nums}
+.fg .fg-rates button:hover{box-shadow:inset 0 0 0 1px var(--ink)}
+.fg .fg-rates button[aria-checked=true]{background:var(--tint);box-shadow:inset 0 0 0 2px var(--violet);color:var(--violet-d)}
+.fg .fg-rates button:active{transform:scale(.985)}
+.fg-prev .fg-field{background:transparent}
+.fg-prev .fg-field input:-webkit-autofill{-webkit-text-fill-color:var(--ink);-webkit-box-shadow:0 0 0 40px #ECEBF1 inset;transition:background-color 9999s}

@@ -8,7 +8,7 @@ import { inr, longDate, quoteText, rateCard, type CardRate } from './quote';
 import type { StepProps } from './steps';
 import { TermProvider } from './Term';
 import { saveResult, signupUrl, track } from './track';
-import { Button, ErrorText, MoneyField, Segmented, useCopy } from './ui';
+import { Button, ErrorText, MoneyField, useCopy } from './ui';
 
 // ── Landing ────────────────────────────────────────────────────────────
 
@@ -304,8 +304,14 @@ export function RateCardScreen({ a, update, go, config }: StepProps & { config: 
           </div>
           <div>
             <span className="fg-lbl" id="rate-lbl">Rate to show the brand</span>
-            <Segmented label="Rate to show the brand" options={RATE_OPTIONS} value={rate} onChange={setRate} />
-            <p className="fg-small fg-muted" style={{ marginTop: 8 }}>Only this one price appears on the card. Your other rates and the breakdown stay private.</p>
+            <div className="fg-rates" role="radiogroup" aria-labelledby="rate-lbl">
+              {RATE_OPTIONS.map((o) => (
+                <button key={o.id} type="button" role="radio" aria-checked={rate === o.id} onClick={() => setRate(o.id)}>
+                  <span>{o.label}</span><b>{inr(r[o.id])}</b>
+                </button>
+              ))}
+            </div>
+            <p className="fg-small fg-muted" style={{ marginTop: 10 }}>Only this one price appears on the card. Your other rates and the breakdown stay private.</p>
           </div>
           <div className="acts">
             <Button onClick={download} disabled={status === 'busy'}>{status === 'busy' ? 'Preparing PDF…' : 'Download PDF'}</Button>
